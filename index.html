@@ -59,6 +59,7 @@
   .found input[type=checkbox]{width:20px;height:20px;margin:0}
   .found span{color:#aaa;font-size:12px;display:block}
   .found select{width:auto;margin:0}
+  .visit{margin:14px 0 6px;color:#FFA500;font-size:13px;font-weight:700}
   img.preview{max-width:100%;border-radius:10px;margin:8px 0}
   .big{font-size:26px;font-weight:800}
   .place{display:inline-block;background:#2a2e38;border-radius:20px;padding:5px 12px;font-size:12px;margin:0 6px 6px 0;cursor:pointer}
@@ -242,6 +243,8 @@ const ITEMS = [
     'checking','pemeriksaan','multi point check','health check','free service inspection',
     'flrs07','flrso7','flrs 07','full inspection jln jauh','check angin tayr','check air tangki',
     'ist service','1st serv','free inspection at']},
+  {id:'labor', nama:'Labor', km:0, bulan:0, qty:1, unit:'set', kata:[
+    'labour','labor','upah','kerja']},
   {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:[]},
 ];
 const ABAIKAN = [
@@ -422,6 +425,7 @@ function detectItem(text, strict=false){
   let best=null;
   ITEMS.forEach(it=>{
     if(it.id=='diff' && !selectedCar.diff) return;
+    if(it.id=='labor') return;
     it.kata.forEach(k=>{
       const kk=normalize(k);
       let score=0;
@@ -451,6 +455,7 @@ function detectTop3(text){
   if(ABAIKAN.some(k=>t.includes(normalize(k)))) return [];
   ITEMS.forEach(it=>{
     if(it.id=='diff' && !selectedCar.diff) return;
+    if(it.id=='labor') return;
     it.kata.forEach(k=>{
       const kk=normalize(k); let score=0;
       if(t===kk) score=100;
@@ -630,18 +635,33 @@ function renderRecords(){
   renderPlaces();
   $('recordCount').textContent = records.length;
   const q=($('search').value||'').toLowerCase();
-  const sorted=[...records].sort((a,b)=>b.km-a.km)
+  const sorted=[...records].sort((a,b)=>b.km-a.km || (b.tarikh||'').localeCompare(a.tarikh||''))
     .filter(r=>itemName(r.item).toLowerCase().includes(q)
       || (r.namaAsal||'').toLowerCase().includes(q)
       || (r.tempat||'').toLowerCase().includes(q));
-  $('recordList').innerHTML = sorted.map(r=>{
-    const idx=records.indexOf(r);
-    return `<div class="found"><div style="flex:1"><b>${itemName(r.item)}</b>
-      <span>${r.namaAsal&&normalize(r.namaAsal)!=normalize(itemName(r.item))?'"'+r.namaAsal+'" • ':''}${r.qty?r.qty+' '+(r.unit||'pcs')+' • ':''}${fmtKm(r.km)} • ${fmtDate(r.tarikh)}${r.kos?' • RM'+Number(r.kos).toLocaleString('en-MY'):''}</span>
-      <span>📍 ${r.tempat||'Tempat tidak direkod'}</span></div>
-      <button class="secondary small" onclick="editRecord(${idx})">Edit</button>
-      <button class="secondary small" onclick="deleteRecord(${idx})">Padam</button></div>`;
-  }).join('') || '<p style="color:#aaa;font-size:13px">Tiada rekod.</p>';
+  if(!sorted.length){ $('recordList').innerHTML='<p style="color:#aaa;font-size:13px">Tiada rekod.</p>'; return; }
+  const visits={};
+  sorted.forEach(r=>{
+    const key=r.km+'|'+r.tarikh+'|'+(r.tempat||'');
+    (visits[key]=visits[key]||[]).push(r);
+  });
+  $('recordList').innerHTML = Object.values(visits).map(list=>{
+    const r0=list[0];
+    const total=list.reduce((s,r)=>s+(Number(r.kos)||0),0);
+    const labor=list.filter(r=>r.item=='labor').reduce((s,r)=>s+(Number(r.kos)||0),0);
+    const part=total-labor;
+    return `<div class="visit">🧾 Visit ${fmtKm(r0.km)} • ${fmtDate(r0.tarikh)} • 📍 ${r0.tempat||'Tempat tidak direkod'}
+      ${total?' • Total RM'+total.toLocaleString('en-MY'):''}
+      ${labor?' (Labor RM'+labor.toLocaleString('en-MY')+' + Part RM'+part.toLocaleString('en-MY')+')':''}
+      (${list.length} item)</div>`
+    + list.map(r=>{
+        const idx=records.indexOf(r);
+        return `<div class="found"><div style="flex:1"><b>${itemName(r.item)}</b>
+          <span>${r.namaAsal&&normalize(r.namaAsal)!=normalize(itemName(r.item))?'"'+r.namaAsal+'" • ':''}${r.qty?r.qty+' '+(r.unit||'pcs')+' • ':''}${r.kos?'RM'+Number(r.kos).toLocaleString('en-MY'):'Kos tidak direkod'}</span></div>
+          <button class="secondary small" onclick="editRecord(${idx})">Edit</button>
+          <button class="secondary small" onclick="deleteRecord(${idx})">Padam</button></div>`;
+      }).join('');
+  }).join('');
 }
 
 // ---------- OCR invoice ----------
@@ -697,8 +717,9 @@ async function scanInvoices(){
   }
   $('ocrText').textContent=allText;
   $('scanProgress').style.width='100%';
+  const total=found.reduce((s,f)=>s+(Number(f.kos)||0),0);
   $('scanStatus').textContent = found.length
-    ? `Jumpa ${found.length} item. Check kategori, quantity, kos, tempat, mileage dan tarikh.`
+    ? `Jumpa ${found.length} item${total?' • Total RM'+total.toLocaleString('en-MY'):''}. Check kategori, quantity, kos, tempat, mileage dan tarikh.`
     : 'Tak jumpa item servis. Buka teks OCR kat bawah untuk tengok bacaan dia.';
   $('scanBtn').disabled=false;
   renderFound();
@@ -708,7 +729,6 @@ function detectTempat(text){
   const kata=['perodua','proton','toyota','honda','auto','service','servis','workshop','bengkel','tyre','tayar','motor','sdn','enterprise','centre','center','otomobil'];
   const line=lines.slice(0,12).find(l=>kata.some(k=>l.toLowerCase().includes(k)));
   if(!line) return '';
-  // Buang sampah OCR kat depan, contoh "5 yal PK OTOMOBIL" jadi "PK OTOMOBIL"
   const bersih=line.replace(/^[^A-Za-z]+/,'').replace(/^[a-z]{1,3}\s+(?=[A-Z]{2,})/,'');
   return bersih.replace(/\s+/g,' ').slice(0,60);
 }
@@ -737,42 +757,50 @@ function detectFromInvoice(text){
     let [,d,m,y]=dateMatch; if(y.length==2) y='20'+y;
     tarikh=`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
   }
-  const tambah=(item,namaAsal,confidence)=>{
-    if(found.some(f=>f.item==item && f.km==km)) return;
+  const tambah=(item,namaAsal,confidence,section)=>{
+    const sedia=found.find(f=>f.km==km && f.tarikh==tarikh && f.section==section
+      && normalize(f.namaAsal)==normalize(namaAsal.slice(0,70)));
+    if(sedia) return;
     const def=itemDef(item);
     const qk=detectQtyKos(namaAsal, def);
     found.push({item, namaAsal:namaAsal.slice(0,70), confidence, km, tarikh,
-      kos:qk.kos, qty:qk.qty, unit:qk.unit, tempat, nota:'Dari invoice'});
+      kos:qk.kos, qty:qk.qty, unit:qk.unit, tempat, section, nota:'Dari invoice'});
   };
-  // Baris header dan footer invoice, jangan detect langsung
   const header=['chassis','engine no','invoice','ro no','reg no','model','variant',
     'customer','address','tel','fax','page','date / time','salesman','advisor',
     'job no','vehicle','owner','plate no','mileage in','mileage out',
     'cashier','rounding','adjustment','total','subtotal','amount due','payment',
-    'balance','change','card no','receipt no','bill no'];
+    'balance','change','card no','receipt no','bill no','description','qty','amount',
+    'unit price','disc','tax','sst','terms','thank you','signature'];
+  let section='LABOUR';
   text.split('\n').forEach(line=>{
     const clean=line.trim();
     if(clean.length<4) return;
     const low=clean.toLowerCase();
+    if(/\blabou?r\b/.test(low) && clean.length<30){ section='LABOUR'; return; }
+    if(/\bparts?\b/.test(low) && clean.length<30){ section='PART'; return; }
     if(header.some(h=>low.includes(h))) return;
+    if(section=='LABOUR'){
+      if(!/[a-z]{3,}/i.test(clean)) return;
+      tambah('labor', clean, 'Bahagian labour', section);
+      return;
+    }
     const best=detectItem(clean, true);
     if(!best) return;
-    tambah(best.item, clean, best.confidence);
-  });
-  const semua=normalize(text);
-  ITEMS.forEach(it=>{
-    if(it.id=='diff' && !selectedCar.diff) return;
-    if(found.some(f=>f.item==it.id && f.km==km)) return;
-    const jumpa=it.kata.find(k=>k.length>=5 && semua.includes(normalize(k)));
-    if(jumpa) tambah(it.id, jumpa.toUpperCase(), 'Dari keseluruhan invoice');
+    tambah(best.item, clean, best.confidence, section);
   });
 }
 function renderFound(){
-  $('foundItems').innerHTML = found.map((f,i)=>`
+  const labor=found.filter(f=>f.section=='LABOUR');
+  const part=found.filter(f=>f.section!='LABOUR');
+  const total=list=>list.reduce((s,f)=>s+(Number(f.kos)||0),0);
+  const baris=(f)=>{
+    const i=found.indexOf(f);
+    return `
     <div class="found">
       <input type="checkbox" id="found-${i}" checked>
       <div style="flex:1;min-width:180px"><b>"${f.namaAsal}"</b>
-      <span>→ Detect: ${itemName(f.item)} (${f.confidence})</span></div>
+      <span>→ Detect: ${itemName(f.item)} (${f.confidence}) • ${f.section||''}</span></div>
       <select id="foundItem-${i}">${itemOptions(f.item)}</select>
       <div class="qtybox">
         <input type="number" id="foundQty-${i}" step="0.5" min="0" value="${f.qty||1}" placeholder="Qty" style="margin:0">
@@ -782,8 +810,13 @@ function renderFound(){
       <input id="foundTempat-${i}" list="tempatList" value="${f.tempat||''}" placeholder="📍 Tempat servis" style="width:190px;margin:0">
       <input type="number" id="foundKm-${i}" value="${f.km}" placeholder="Mileage" style="width:110px;margin:0">
       <input type="date" id="foundDate-${i}" value="${f.tarikh}" style="width:150px;margin:0">
-    </div>`).join('') +
-    (found.length?'<button class="green" onclick="addFound()">✓ Masukkan Item Ditick</button>':'');
+    </div>`;
+  };
+  $('foundItems').innerHTML =
+    (labor.length?`<div class="visit">🔧 LABOR (${labor.length} item${total(labor)?' • RM'+total(labor).toLocaleString('en-MY'):''})</div>`+labor.map(baris).join(''):'')
+    + (part.length?`<div class="visit">🧩 PART (${part.length} item${total(part)?' • RM'+total(part).toLocaleString('en-MY'):''})</div>`+part.map(baris).join(''):'')
+    + (found.length?`<div class="visit">🧾 Total visit: RM${total(found).toLocaleString('en-MY')}</div>
+       <button class="green" onclick="addFound()">✓ Masukkan Item Ditick</button>`:'');
 }
 async function addFound(){
   const list=[];
@@ -793,7 +826,7 @@ async function addFound(){
     if(km && tarikh) list.push({item:$('foundItem-'+i).value, namaAsal:f.namaAsal, km, tarikh,
       kos:$('foundKos-'+i).value,
       qty:Number($('foundQty-'+i).value)||1, unit:$('foundUnit-'+i).value,
-      tempat:$('foundTempat-'+i).value.trim(), nota:'Dari invoice'});
+      tempat:$('foundTempat-'+i).value.trim(), nota:'Dari invoice '+f.section});
   });
   if(list.length) await insertRecords(list);
   found=[]; $('foundItems').innerHTML=''; $('scanStatus').textContent='Dah masuk dalam rekod.';
