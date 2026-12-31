@@ -66,6 +66,8 @@
   details{margin-top:10px} summary{cursor:pointer;color:#aaa;font-size:13px}
   pre{white-space:pre-wrap;background:#0f1115;padding:10px;border-radius:8px;font-size:12px;color:#aaa;max-height:260px;overflow:auto}
   #status{color:#FFA500;font-size:13px}
+  .progress{height:8px;background:#2a2e38;border-radius:20px;overflow:hidden;margin:8px 0}
+  .progress div{height:100%;width:0;background:#25D366;transition:width .3s}
 </style>
 </head>
 <body>
@@ -101,7 +103,8 @@
     </div>
     <label>No plate</label>
     <div class="plate-wrap">
-      <input id="noPlate" placeholder="ABC 1234" maxlength="12" autocomplete="off" oninput="formatPlate()">
+      <input id="noPlate" placeholder="ABC 1234" maxlength="12" autocomplete="off"
+        oninput="platePreviewUpdate()" onblur="formatPlate()">
     </div>
     <div class="plate-preview" id="platePreview">Taip no plate kereta</div>
     <div id="carInfo" style="color:#aaa;font-size:13px"></div>
@@ -128,10 +131,11 @@
     <div id="paneInvoice" class="hidden">
       <label>Gambar invoice / resit servis (boleh pilih banyak)</label>
       <input type="file" id="invoiceFiles" accept="image/*" multiple>
-      <button onclick="scanInvoices()">🔍 Baca Invoice</button>
+      <button id="scanBtn" onclick="scanInvoices()">🔍 Baca Invoice</button>
+      <div class="progress hidden" id="scanProgressWrap"><div id="scanProgress"></div></div>
       <p id="scanStatus" style="color:#FFA500;font-size:13px"></p>
       <div id="foundItems"></div>
-      <details open><summary>Teks yang dibaca dari invoice (untuk debug)</summary><pre id="ocrText"></pre></details>
+      <details><summary>Teks yang dibaca dari invoice (untuk debug)</summary><pre id="ocrText"></pre></details>
       <div id="invoicePreview"></div>
     </div>
 
@@ -247,7 +251,7 @@ const ABAIKAN = [
   'pro care','windscreen washer','washer fluid'
 ];
 let selectedCar = CARS[0];
-let currentCar = null;      // row dalam table cars
+let currentCar = null;
 let savedCars = [];
 let records = [];
 let found = [];
@@ -260,7 +264,7 @@ const itemName = id => ITEMS.find(i=>i.id==id)?.nama || id;
 const itemDef = id => ITEMS.find(i=>i.id==id) || {};
 const fmtKm = n => Number(n).toLocaleString('en-MY')+' km';
 const fmtDate = d => { if(!d) return '-'; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; };
-const carLabel = () => `${selectedCar.model} ${$('varian').value} ${$('tahun').value}${$('noPlate').value.trim()?' • '+$('noPlate').value.trim():''}`;
+const carLabel = () => `${selectedCar.model} ${$('varian').value} ${$('tahun').value}${$('noPlate').value.trim()?' • '+$('noPlate').value.trim().toUpperCase():''}`;
 const unitOptions = sel => UNITS.map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
 function setStatus(msg){ $('status').textContent = msg||''; }
 
@@ -314,10 +318,11 @@ async function pilihKereta(id){
   $('tahun').value=c.tahun||$('tahun').value;
   $('noPlate').value=c.no_plate||'';
   $('currentKm').value=c.mileage_sekarang||'';
-  formatPlate();
+  platePreviewUpdate();
   await loadRecords();
 }
 async function ensureCar(){
+  formatPlate();
   const plate=$('noPlate').value.trim();
   if(!plate) return null;
   const payload={model:selectedCar.model, varian:$('varian').value,
@@ -345,7 +350,7 @@ async function insertRecords(list){
   if(!currentCar) return;
   const rows=list.map(r=>({car_id:currentCar.id,item:r.item,nama_asal:r.namaAsal,
     km:r.km,tarikh:r.tarikh,qty:r.qty,unit:r.unit,
-    kos:r.kos===''?null:Number(r.kos),tempat:r.tempat||null,nota:r.nota||null}));
+    kos:r.kos===''||r.kos==null?null:Number(r.kos),tempat:r.tempat||null,nota:r.nota||null}));
   const {error}=await sb.from('service_records').insert(rows);
   if(error){ setStatus('Ralat simpan rekod: '+error.message); return; }
   for(const r of list) await learnItem(r.namaAsal,r.item,r.qty,r.unit);
@@ -375,16 +380,22 @@ function saveMileage(){
   },800);
 }
 
+// ---------- No plate: jangan usik value masa tengah taip ----------
+function platePreviewUpdate(){
+  const v=$('noPlate').value.trim().toUpperCase();
+  $('platePreview').textContent = v
+    ? `${selectedCar.model} ${$('varian').value} ${$('tahun').value} • ${v}`
+    : 'Taip no plate kereta';
+}
 function formatPlate(){
   const input=$('noPlate');
-  let v=input.value.toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ');
+  let v=input.value.toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim();
   const rapat=v.replace(/ /g,'').match(/^([A-Z]{1,3})(\d{1,4})([A-Z]?)$/);
   if(rapat) v=rapat[1]+' '+rapat[2]+rapat[3];
   input.value=v;
-  $('platePreview').textContent = v.trim()
-    ? `${selectedCar.model} ${$('varian').value} ${$('tahun').value} • ${v.trim()}`
-    : 'Taip no plate kereta';
+  platePreviewUpdate();
 }
+
 function normalize(s){
   return (s||'').toLowerCase()
     .replace(/brek/g,'brake').replace(/ekon/g,'aircond')
@@ -457,12 +468,13 @@ function renderModels(){
   $('tahun').innerHTML = Array.from({length:12},(_,i)=>2026-i).map(y=>`<option>${y}</option>`).join('');
   $('carInfo').textContent = `Enjin ${selectedCar.enjin} • Gearbox ${selectedCar.gearbox} • Tayar ${selectedCar.tayar}${selectedCar.diff?' • Ada rear differential':''}`;
   renderItemList();
-  formatPlate();
+  platePreviewUpdate();
 }
 function selectCar(i){ selectedCar=CARS[i]; currentCar=null; records=[]; renderModels(); renderRecords(); }
 
 async function goStep(n){
   if(n==2){
+    formatPlate();
     if(!$('noPlate').value.trim()){ alert('Masuk no plate dulu'); $('noPlate').focus(); return; }
     setStatus('Menyimpan kereta...');
     const sedia=savedCars.find(c=>normalize(c.no_plate)==normalize($('noPlate').value));
@@ -560,7 +572,7 @@ function bacaBaris(row){
     tempat:row.querySelector('.m-tempat').value.trim(), nota:'Manual'};
 }
 async function collectManual(){
-  if(editingIndex!==null) return;   // tengah edit, jangan masuk rekod baru
+  if(editingIndex!==null) return;
   const list=[...document.querySelectorAll('.manual-entry')].map(bacaBaris)
     .filter(r=>r.km && r.tarikh && r.namaAsal);
   if(!list.length) return;
@@ -631,6 +643,8 @@ function renderRecords(){
       <button class="secondary small" onclick="deleteRecord(${idx})">Padam</button></div>`;
   }).join('') || '<p style="color:#aaa;font-size:13px">Tiada rekod.</p>';
 }
+
+// ---------- OCR invoice ----------
 async function preprocess(file){
   const img = await createImageBitmap(file);
   const scale = Math.max(1, 2200 / img.width);
@@ -642,36 +656,52 @@ async function preprocess(file){
   const data = ctx.getImageData(0,0,canvas.width,canvas.height);
   for(let i=0;i<data.data.length;i+=4){
     const grey = 0.299*data.data[i] + 0.587*data.data[i+1] + 0.114*data.data[i+2];
-    const v = grey > 170 ? 255 : 0;
+    // Naikkan kontras perlahan, jangan hitam-putihkan terus
+    let v = (grey - 128) * 1.4 + 128;
+    v = Math.max(0, Math.min(255, v));
     data.data[i]=data.data[i+1]=data.data[i+2]=v;
   }
   ctx.putImageData(data,0,0);
   return canvas;
 }
+async function ocrGambar(sumber, label){
+  const res = await Tesseract.recognize(sumber,'eng',{
+    logger:m=>{
+      if(m.status==='recognizing text'){
+        $('scanStatus').textContent=`Membaca invoice (${label}) ${Math.round(m.progress*100)}%`;
+        $('scanProgress').style.width=(m.progress*100)+'%';
+      } else if(m.status){
+        $('scanStatus').textContent='OCR: '+m.status+'...';
+      }
+    }
+  });
+  return res.data.text;
+}
 async function scanInvoices(){
   const files=[...$('invoiceFiles').files];
   if(!files.length) return alert('Pilih gambar invoice dulu');
+  $('scanBtn').disabled=true;
+  $('scanProgressWrap').classList.remove('hidden');
   $('invoicePreview').innerHTML=''; found=[]; let allText='';
   for(const file of files){
     $('invoicePreview').innerHTML += `<img class="preview" src="${URL.createObjectURL(file)}">`;
-    $('scanStatus').textContent='Membaca invoice (gambar asal)...';
     let textAsal='', textProses='', ralat='';
-    try{ textAsal = (await Tesseract.recognize(file,'eng')).data.text; }
+    try{ textAsal = await ocrGambar(file,'gambar asal'); }
     catch(e){ ralat += 'Asal: ' + (e.message||e) + '\n'; }
-    $('scanStatus').textContent='Membaca invoice (gambar diproses)...';
-    try{ textProses = (await Tesseract.recognize(await preprocess(file),'eng')).data.text; }
+    try{ textProses = await ocrGambar(await preprocess(file),'gambar diproses'); }
     catch(e){ ralat += 'Proses: ' + (e.message||e) + '\n'; }
     const gabung = textAsal + '\n' + textProses;
     allText += '\n--- '+file.name+' [asal] ---\n' + textAsal
              + '\n--- '+file.name+' [proses] ---\n' + textProses
-             + (ralat ? '\n--- RALAT ---\n' + ralat : '')
-             + (location.protocol=='file:' ? '\nPage dibuka sebagai file://, OCR mungkin diblock browser. Guna localhost.' : '');
+             + (ralat ? '\n--- RALAT ---\n' + ralat : '');
     if(gabung.trim()) detectFromInvoice(gabung);
   }
   $('ocrText').textContent=allText;
+  $('scanProgress').style.width='100%';
   $('scanStatus').textContent = found.length
-    ? `Jumpa ${found.length} item. Check kategori, quantity, tempat, mileage dan tarikh.`
-    : 'Tak jumpa item servis. Tengok teks OCR kat bawah.';
+    ? `Jumpa ${found.length} item. Check kategori, quantity, kos, tempat, mileage dan tarikh.`
+    : 'Tak jumpa item servis. Buka teks OCR kat bawah untuk tengok bacaan dia.';
+  $('scanBtn').disabled=false;
   renderFound();
 }
 function detectTempat(text){
@@ -679,6 +709,18 @@ function detectTempat(text){
   const kata=['perodua','proton','toyota','honda','auto','service','servis','workshop','bengkel','tyre','tayar','motor','sdn','enterprise','centre','center','otomobil'];
   const line=lines.slice(0,12).find(l=>kata.some(k=>l.toLowerCase().includes(k)));
   return line ? line.replace(/\s+/g,' ').slice(0,60) : '';
+}
+function detectQtyKos(line, def){
+  let qty=def.qty||1, unit=def.unit||'pcs', kos='';
+  const liter=line.match(/(\d+(?:\.\d+)?)\s*(?:l|liter|litre)\b/i);
+  const kali=line.match(/(?:x|qty|quantity)\s*[:.]?\s*(\d+(?:\.\d+)?)/i)
+          || line.match(/(\d+(?:\.\d+)?)\s*(?:pcs|pc|biji|set|botol)\b/i);
+  if(liter && Number(liter[1])<=20){ qty=Number(liter[1]); unit='L'; }
+  else if(kali && Number(kali[1])<=20){ qty=Number(kali[1]); }
+  const harga=[...line.matchAll(/(?:rm)?\s*(\d{1,4}(?:\.\d{2}))/gi)]
+    .map(m=>Number(m[1])).filter(n=>n>0 && n<5000);
+  if(harga.length) kos=harga[harga.length-1];
+  return {qty,unit,kos};
 }
 function detectFromInvoice(text){
   const tempat=detectTempat(text);
@@ -696,8 +738,9 @@ function detectFromInvoice(text){
   const tambah=(item,namaAsal,confidence)=>{
     if(found.some(f=>f.item==item && f.km==km)) return;
     const def=itemDef(item);
-    found.push({item, namaAsal:namaAsal.slice(0,70), confidence, km, tarikh, kos:'',
-      qty:def.qty||1, unit:def.unit||'pcs', tempat, nota:'Dari invoice'});
+    const qk=detectQtyKos(namaAsal, def);
+    found.push({item, namaAsal:namaAsal.slice(0,70), confidence, km, tarikh,
+      kos:qk.kos, qty:qk.qty, unit:qk.unit, tempat, nota:'Dari invoice'});
   };
   text.split('\n').forEach(line=>{
     const clean=line.trim();
@@ -725,6 +768,7 @@ function renderFound(){
         <input type="number" id="foundQty-${i}" step="0.5" min="0" value="${f.qty||1}" placeholder="Qty" style="margin:0">
         <select id="foundUnit-${i}">${unitOptions(f.unit||'pcs')}</select>
       </div>
+      <input type="number" id="foundKos-${i}" value="${f.kos||''}" placeholder="Kos RM" style="width:100px;margin:0">
       <input id="foundTempat-${i}" list="tempatList" value="${f.tempat||''}" placeholder="📍 Tempat servis" style="width:190px;margin:0">
       <input type="number" id="foundKm-${i}" value="${f.km}" placeholder="Mileage" style="width:110px;margin:0">
       <input type="date" id="foundDate-${i}" value="${f.tarikh}" style="width:150px;margin:0">
@@ -736,7 +780,8 @@ async function addFound(){
   found.forEach((f,i)=>{
     if(!$('found-'+i).checked) return;
     const km=Number($('foundKm-'+i).value), tarikh=$('foundDate-'+i).value;
-    if(km && tarikh) list.push({item:$('foundItem-'+i).value, namaAsal:f.namaAsal, km, tarikh, kos:'',
+    if(km && tarikh) list.push({item:$('foundItem-'+i).value, namaAsal:f.namaAsal, km, tarikh,
+      kos:$('foundKos-'+i).value,
       qty:Number($('foundQty-'+i).value)||1, unit:$('foundUnit-'+i).value,
       tempat:$('foundTempat-'+i).value.trim(), nota:'Dari invoice'});
   });
@@ -770,6 +815,7 @@ function renderResult(){
     <span>Interval: ${it.km?fmtKm(it.km):''}${it.km&&it.bulan?' / ':''}${it.bulan?it.bulan+' bulan':''} • Quantity biasa: ${it.qty} ${it.unit}</span></div>`).join('');
 }
 function exportData(){
+  formatPlate();
   const plate=$('noPlate').value.trim();
   const data={kereta:carLabel(), model:selectedCar.model, varian:$('varian').value,
     tahun:$('tahun').value, noPlate:plate,
