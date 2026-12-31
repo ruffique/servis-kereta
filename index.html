@@ -24,7 +24,8 @@
   input,select,textarea{width:100%;padding:11px;margin:6px 0 12px;background:#0f1115;border:1px solid #333;color:#fff;border-radius:8px}
   label{font-size:13px;color:#ccc}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  @media(max-width:650px){.grid2{grid-template-columns:1fr}}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  @media(max-width:650px){.grid2,.grid3{grid-template-columns:1fr}}
   .models{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}
   .model{padding:14px 8px;text-align:center;background:#22262f;border:2px solid #333;border-radius:10px;cursor:pointer;font-weight:700}
   .model.selected{border-color:#C8102E;background:#2a1015}
@@ -36,10 +37,9 @@
   .tab{flex:1;padding:11px;text-align:center;background:#22262f;border-radius:8px;cursor:pointer;font-weight:700;color:#aaa}
   .tab.active{background:#C8102E;color:#fff}
   .entry{background:#22262f;border:1px solid #333;border-radius:10px;padding:12px;margin-bottom:10px}
-  .histrow{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px;margin-bottom:6px}
-  .histrow2{display:grid;grid-template-columns:2fr 1.2fr 1fr auto;gap:6px}
-  @media(max-width:650px){.histrow,.histrow2{grid-template-columns:1fr 1fr}}
-  .histrow input,.histrow select,.histrow2 input,.histrow2 select{margin:0}
+  .histrow{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:6px;margin-bottom:6px}
+  @media(max-width:650px){.histrow{grid-template-columns:1fr 1fr}}
+  .histrow input,.histrow select{margin:0}
   .qtybox{display:flex;gap:4px}
   .qtybox input{width:70px}
   .qtybox select{width:82px}
@@ -124,9 +124,17 @@
 
     <div id="paneManual">
       <div id="editBanner" class="entry hidden" style="border-color:#FFA500"></div>
+      <div class="entry" style="border-color:#C8102E">
+        <b>🧾 Visit ni</b>
+        <div class="grid3" style="margin-top:8px">
+          <div><label>Mileage</label><input id="mSharedKm" type="number" placeholder="Contoh: 80000" style="margin:0"></div>
+          <div><label>Tarikh servis</label><input id="mSharedTarikh" type="date" style="margin:0"></div>
+          <div><label>📍 Tempat servis</label><input id="mSharedTempat" list="tempatList" placeholder="Nama bengkel / SC" style="margin:0"></div>
+        </div>
+      </div>
       <div id="manualRows"></div>
-      <button class="secondary" onclick="addManualRow()">+ Tambah Baris</button>
-      <p style="color:#aaa;font-size:12px">Taip nama item ikut invoice atau ikut faham kau. Item yang pernah masuk akan keluar dalam pilihan lepas ni, siap kategori dan quantity dia.</p>
+      <button class="secondary" onclick="addManualRow()">+ Tambah Item</button>
+      <p style="color:#aaa;font-size:12px">Mileage, tarikh dan tempat isi sekali je kat atas, semua item bawah pakai yang sama. Item yang pernah masuk akan keluar dalam pilihan, siap kategori dan quantity dia.</p>
     </div>
 
     <div id="paneInvoice" class="hidden">
@@ -144,7 +152,17 @@
     <div id="placeList"><span style="color:#aaa;font-size:13px">Belum ada tempat direkod.</span></div>
 
     <h4>Rekod yang dah masuk (<span id="recordCount">0</span>)</h4>
-    <input id="search" placeholder="Cari item / nama asal / tempat servis..." oninput="renderRecords()">
+    <div class="grid3">
+      <select id="filterItem" onchange="renderRecords()" style="margin:0"></select>
+      <select id="filterTempat" onchange="renderRecords()" style="margin:0"></select>
+      <input id="search" placeholder="Cari nama asal..." oninput="renderRecords()" style="margin:0">
+    </div>
+    <div class="grid3" style="margin-top:8px">
+      <div><label>Dari tarikh</label><input id="filterDari" type="date" onchange="renderRecords()" style="margin:0"></div>
+      <div><label>Hingga tarikh</label><input id="filterHingga" type="date" onchange="renderRecords()" style="margin:0"></div>
+      <div><label>&nbsp;</label><button class="secondary" style="width:100%" onclick="resetFilter()">Reset Filter</button></div>
+    </div>
+    <p id="filterInfo" style="color:#aaa;font-size:12px"></p>
     <div id="recordList"></div>
     <div class="nav">
       <button class="secondary" onclick="goStep(1)">← Balik</button>
@@ -207,10 +225,14 @@ const ITEMS = [
     'd3-sp','d3 sp','sp-iii','sp iii','atf d3','gearbox oil','tukar minyak gear','atf filter']},
   {id:'diff', nama:'Rear Differential / Axle Oil', km:40000, bulan:24, qty:1, unit:'L', kata:[
     'differential','rear differential','axle oil','rear diff','diff oil','minyak axle','minyak differential',
-    'gasket rear differential','hypoid gear oil','80w-90','80w90','75w-90','75w90']},
+    'gasket rear differential','hypoid gear oil','80w-90','80w90','75w-90','75w90',
+    '90 gl5','90 gl-5','gl-5','gl5','sae 90','gear oil 90',
+    'gasket rr axle','rr axle','rear axle gasket','axle gasket','gasket axle',
+    'gasket rear axle','rear axle']},
   {id:'air_filter', nama:'Air Cleaner Filter', km:20000, bulan:12, qty:1, unit:'pcs', kata:[
     'air cleaner','air filter','element air','air cleaner filter','filter angin','penapis udara',
-    'air filter element','cleaner filter','filter enjin']},
+    'air filter element','cleaner filter','filter enjin',
+    'air clear','air clear filter','element s/a','s/a air','element air clear']},
   {id:'cabin_filter', nama:'Cabin Filter', km:30000, bulan:18, qty:1, unit:'pcs', kata:[
     'cabin filter','filter aircond','aircond filter','filter kabin','cabin air filter','charcoal filter',
     'filter ekon','pollen filter']},
@@ -245,7 +267,9 @@ const ITEMS = [
     'ist service','1st serv','free inspection at']},
   {id:'labor', nama:'Labor', km:0, bulan:0, qty:1, unit:'set', kata:[
     'labour','labor','upah','kerja']},
-  {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:[]},
+  {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:[
+    'throttle body cleaner','throttle cleaner','carb cleaner','carburator cleaner',
+    'brake cleaner','contact cleaner','degreaser']},
 ];
 const ABAIKAN = [
   'magnet trap','windshield washer','windshield shampoo','battery terminal protector',
@@ -509,26 +533,23 @@ function itemOptions(sel='lain'){
   return ITEMS.filter(i=>i.id!='diff' || selectedCar.diff)
     .map(i=>`<option value="${i.id}" ${i.id==sel?'selected':''}>${i.nama}</option>`).join('');
 }
-function addManualRow(nama='', km='', tarikh='', kos='', tempat='', qty=1, unit='pcs'){
+function addManualRow(nama='', kos='', qty=1, unit='pcs'){
   const div=document.createElement('div');
   div.className='entry manual-entry';
   div.innerHTML=`
     <div class="histrow">
       <input class="m-nama" list="itemList" placeholder="Nama item, contoh: minyak hitam" value="${nama}" oninput="onNamaInput(this)">
-      <input class="m-km" type="number" placeholder="Mileage" value="${km}">
-      <input class="m-tarikh" type="date" value="${tarikh}">
-    </div>
-    <div class="detect">Taip nama item, kategori dan quantity detect sendiri.</div>
-    <div class="histrow2">
-      <input class="m-tempat" list="tempatList" placeholder="📍 Tempat servis" value="${tempat}">
       <div class="qtybox">
         <input class="m-qty" type="number" step="0.5" min="0" placeholder="Qty" value="${qty}">
         <select class="m-unit">${unitOptions(unit)}</select>
       </div>
       <input class="m-kos" type="number" placeholder="Kos RM" value="${kos}">
-      <button class="secondary small" onclick="this.closest('.manual-entry').remove()">✕</button>
     </div>
-    <select class="m-item" style="margin:8px 0 0" onchange="onKategoriChange(this)">${itemOptions()}</select>`;
+    <div class="detect">Taip nama item, kategori dan quantity detect sendiri.</div>
+    <div style="display:flex;gap:6px">
+      <select class="m-item" style="margin:0" onchange="onKategoriChange(this)">${itemOptions()}</select>
+      <button class="secondary small" onclick="this.closest('.manual-entry').remove()">✕</button>
+    </div>`;
   $('manualRows').appendChild(div);
   if(nama) onNamaInput(div.querySelector('.m-nama'));
 }
@@ -569,17 +590,22 @@ function onNamaInput(input){
 function bacaBaris(row){
   return {item:row.querySelector('.m-item').value,
     namaAsal:row.querySelector('.m-nama').value.trim(),
-    km:Number(row.querySelector('.m-km').value),
-    tarikh:row.querySelector('.m-tarikh').value,
+    km:Number($('mSharedKm').value),
+    tarikh:$('mSharedTarikh').value,
     qty:Number(row.querySelector('.m-qty').value)||1,
     unit:row.querySelector('.m-unit').value,
     kos:row.querySelector('.m-kos').value,
-    tempat:row.querySelector('.m-tempat').value.trim(), nota:'Manual'};
+    tempat:$('mSharedTempat').value.trim(), nota:'Manual'};
 }
 async function collectManual(){
   if(editingIndex!==null) return;
-  const list=[...document.querySelectorAll('.manual-entry')].map(bacaBaris)
-    .filter(r=>r.km && r.tarikh && r.namaAsal);
+  const rows=[...document.querySelectorAll('.manual-entry')]
+    .filter(row=>row.querySelector('.m-nama').value.trim());
+  if(!rows.length) return;
+  if(!$('mSharedKm').value || !$('mSharedTarikh').value){
+    alert('Masuk mileage dan tarikh visit dulu'); return;
+  }
+  const list=rows.map(bacaBaris).filter(r=>r.km && r.tarikh && r.namaAsal);
   if(!list.length) return;
   await insertRecords(list);
   $('manualRows').innerHTML=''; addManualRow();
@@ -589,7 +615,10 @@ function editRecord(idx){
   editingIndex=idx;
   showTab('manual');
   $('manualRows').innerHTML='';
-  addManualRow(r.namaAsal||itemName(r.item), r.km, r.tarikh, r.kos||'', r.tempat||'', r.qty||1, r.unit||'pcs');
+  $('mSharedKm').value=r.km;
+  $('mSharedTarikh').value=r.tarikh;
+  $('mSharedTempat').value=r.tempat||'';
+  addManualRow(r.namaAsal||itemName(r.item), r.kos||'', r.qty||1, r.unit||'pcs');
   document.querySelector('.manual-entry .m-item').value=r.item;
   $('editBanner').classList.remove('hidden');
   $('editBanner').innerHTML=`✏️ Tengah edit: <b>${itemName(r.item)}</b>
@@ -627,19 +656,45 @@ function renderPlaces(){
     ? places.map(p=>{
         const count=records.filter(r=>r.tempat==p).length;
         const total=records.filter(r=>r.tempat==p).reduce((s,r)=>s+(Number(r.kos)||0),0);
-        return `<span class="place" onclick="document.getElementById('search').value='${p.replace(/'/g,"\\'")}';renderRecords()">📍 ${p} • ${count} rekod${total?' • RM'+total.toLocaleString('en-MY'):''}</span>`;
+        return `<span class="place" onclick="document.getElementById('filterTempat').value='${p.replace(/'/g,"\\'")}';renderRecords()">📍 ${p} • ${count} rekod${total?' • RM'+total.toLocaleString('en-MY'):''}</span>`;
       }).join('')
     : '<span style="color:#aaa;font-size:13px">Belum ada tempat direkod.</span>';
 }
+function isiFilter(){
+  const itemSedia=$('filterItem').value, tempatSedia=$('filterTempat').value;
+  $('filterItem').innerHTML='<option value="">Semua item</option>'
+    + ITEMS.map(i=>`<option value="${i.id}">${i.nama}</option>`).join('');
+  $('filterItem').value=itemSedia;
+  const places=[...new Set(records.map(r=>r.tempat).filter(Boolean))];
+  $('filterTempat').innerHTML='<option value="">Semua tempat servis</option>'
+    + places.map(p=>`<option>${p}</option>`).join('');
+  $('filterTempat').value=tempatSedia;
+}
+function resetFilter(){
+  $('filterItem').value=''; $('filterTempat').value=''; $('search').value='';
+  $('filterDari').value=''; $('filterHingga').value='';
+  renderRecords();
+}
 function renderRecords(){
   renderPlaces();
+  isiFilter();
   $('recordCount').textContent = records.length;
   const q=($('search').value||'').toLowerCase();
+  const fItem=$('filterItem').value, fTempat=$('filterTempat').value;
+  const fDari=$('filterDari').value, fHingga=$('filterHingga').value;
   const sorted=[...records].sort((a,b)=>b.km-a.km || (b.tarikh||'').localeCompare(a.tarikh||''))
-    .filter(r=>itemName(r.item).toLowerCase().includes(q)
-      || (r.namaAsal||'').toLowerCase().includes(q)
-      || (r.tempat||'').toLowerCase().includes(q));
-  if(!sorted.length){ $('recordList').innerHTML='<p style="color:#aaa;font-size:13px">Tiada rekod.</p>'; return; }
+    .filter(r=>(!fItem || r.item==fItem)
+      && (!fTempat || r.tempat==fTempat)
+      && (!fDari || r.tarikh>=fDari)
+      && (!fHingga || r.tarikh<=fHingga)
+      && (itemName(r.item).toLowerCase().includes(q)
+        || (r.namaAsal||'').toLowerCase().includes(q)
+        || (r.tempat||'').toLowerCase().includes(q)));
+  const totalFilter=sorted.reduce((s,r)=>s+(Number(r.kos)||0),0);
+  $('filterInfo').textContent = sorted.length
+    ? `Tunjuk ${sorted.length} dari ${records.length} rekod${totalFilter?' • Total RM'+totalFilter.toLocaleString('en-MY'):''}`
+    : 'Tiada rekod ikut filter ni.';
+  if(!sorted.length){ $('recordList').innerHTML=''; return; }
   const visits={};
   sorted.forEach(r=>{
     const key=r.km+'|'+r.tarikh+'|'+(r.tempat||'');
