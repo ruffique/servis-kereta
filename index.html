@@ -220,20 +220,22 @@ const CARS = [
 ];
 const UNITS = ['pcs','L','botol','set','biji'];
 const ITEMS = [
-  {id:'engine_oil', nama:'Minyak Enjin + Oil Filter', km:8000, bulan:6, qty:3.5, unit:'L', kata:[
+  {id:'engine_oil', nama:'Minyak Enjin', km:8000, bulan:6, qty:3.5, unit:'L', kata:[
     'engine oil','minyak enjin','minyak hitam','minyak engine','fully synthetic','fully syn',
     'semi synthetic','semi syn','mineral oil','syntium','petronas syntium','shell helix','helix',
     'castrol','mobil 1','motul','liquimoly','liqui moly','0w-20','0w20','5w-30','5w30','5w-40','5w40',
-    '10w-30','10w30','10w-40','10w40','oil filter','element oil filter','element s/a oil filter',
-    'filter minyak','penapis minyak','genuine oil','perodua oil','drain plug gasket',
-    'drain plug washer','plug gasket engine oil','servis minyak','tukar minyak','oil change','lube service']},
+    '10w-30','10w30','10w-40','10w40','genuine oil','perodua oil',
+    'servis minyak','tukar minyak','oil change','lube service']},
+  {id:'oil_filter', nama:'Oil Filter', km:8000, bulan:6, qty:1, unit:'pcs', kata:[
+    'oil filter','element oil filter','element s/a oil filter','filter minyak',
+    'penapis minyak','drain plug gasket','drain plug washer','plug gasket engine oil']},
   {id:'spark_plug', nama:'Spark Plug Iridium', km:100000, bulan:60, qty:4, unit:'biji', kata:[
     'spark plug','plug iridium','iridium plug','sparkplug','plug enjin','busi','ngk','denso plug','tukar plug']},
   {id:'atf', nama:'ATF / Minyak Gearbox', km:40000, bulan:24, qty:3, unit:'L', kata:[
     'atf','auto transmission fluid','auto transmission oil','transmission oil','transmission fluid',
     'minyak gearbox','minyak gear','gear oil auto','auto gear oil','cvt fluid','cvt oil','minyak cvt',
     'd3-sp','d3 sp','sp-iii','sp iii','atf d3','gearbox oil','tukar minyak gear','atf filter']},
-  {id:'diff', nama:'Rear Differential / Axle Oil', km:40000, bulan:24, qty:1, unit:'L', kata:[
+  {id:'diff', nama:'Rear Differential / Axle Oil', km:40000, bulan:24, qty:2, unit:'L', kata:[
     'differential','rear differential','axle oil','rear diff','diff oil','minyak axle','minyak differential',
     'gasket rear differential','hypoid gear oil','80w-90','80w90','75w-90','75w90',
     '90 gl5','90 gl-5','gl-5','gl5','sae 90','gear oil 90',
@@ -284,7 +286,9 @@ const ITEMS = [
     'labour','labor','upah']},
   {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:[
     'throttle body cleaner','throttle cleaner','carb cleaner','carburator cleaner',
-    'brake cleaner','contact cleaner','degreaser']},
+    'brake cleaner','contact cleaner','degreaser',
+    'profile cover gasket','valve cover gasket','rocker cover gasket','cover gasket',
+    'head gasket','gasket set','oil seal','seal cover']},
 ];
 const ABAIKAN = [
   'magnet trap','windshield washer','windshield shampoo','battery terminal protector',
@@ -293,13 +297,13 @@ const ABAIKAN = [
   'pro care','windscreen washer','washer fluid'
 ];
 const ANGGARAN = {
-  engine_oil:180, spark_plug:320, atf:220, diff:120, air_filter:60,
+  engine_oil:160, oil_filter:25, spark_plug:320, atf:220, diff:120, air_filter:60,
   cabin_filter:60, brake_fluid:80, coolant:150, brake_pad_front:250,
   brake_rear:200, alignment:80, fanbelt:120, battery:280, lower_arm:600,
   absorber:800, tyre:1200
 };
 const PRIORITY = {
-  engine_oil:1, spark_plug:2, brake_pad_front:3, brake_rear:4, brake_fluid:5,
+  engine_oil:1, oil_filter:1.5, spark_plug:2, brake_pad_front:3, brake_rear:4, brake_fluid:5,
   atf:6, diff:7, tyre:8, air_filter:9, coolant:10, fanbelt:11, battery:12,
   lower_arm:13, absorber:14, cabin_filter:15, alignment:16
 };
@@ -326,10 +330,12 @@ function toggleVisit(key){
   renderRecords();
 }
 function anggaranKos(it){
-  const last=records.filter(r=>r.item==it.id && Number(r.kos)>0)
+  const terakhir=records.filter(r=>r.item==it.id && Number(r.kos)>0)
     .sort((a,b)=>b.km-a.km)[0];
-  if(last) return {kos:Number(last.kos), sumber:'kos last '+fmtDate(last.tarikh)};
-  return {kos:ANGGARAN[it.id]||0, sumber:'anggaran kasar'};
+  const kasar=ANGGARAN[it.id]||0;
+  if(terakhir && Number(terakhir.kos)>=kasar)
+    return {kos:Number(terakhir.kos), sumber:'kos terakhir '+fmtDate(terakhir.tarikh)};
+  return {kos:kasar, sumber:'anggaran kasar'};
 }
 
 // ---------- Auth ----------
@@ -494,8 +500,11 @@ function detectItem(text, strict=false){
       else if(t.includes(kk)) score=80 + Math.min(kk.length,15);
       else if(kk.includes(t) && t.length>=3) score=60 + t.length;
       else if(!strict) {
+        const umum=['gasket','filter','cover','oil','plug','motor','set','original','genuine'];
         t.split(' ').forEach(w=>{
+          if(umum.includes(w)) return;
           kk.split(' ').forEach(kw=>{
+            if(umum.includes(kw)) return;
             if(w.length>=4 && kw.length>=4){
               const d=levenshtein(w,kw);
               if(d<=1) score=Math.max(score,55);
@@ -936,16 +945,16 @@ async function addFound(){
   found=[]; $('foundItems').innerHTML=''; $('scanStatus').textContent='Dah masuk dalam rekod.';
 }
 function statusOf(it, currentKm){
-  const last=records.filter(r=>r.item==it.id).sort((a,b)=>b.km-a.km)[0];
-  if(!last) return {level:'overdue',label:'Tiada Rekod',sort:-999999,last:null};
-  const nextKm=it.km?last.km+it.km:null;
-  const nextDate=it.bulan?new Date(new Date(last.tarikh).setMonth(new Date(last.tarikh).getMonth()+it.bulan)):null;
+  const terakhir=records.filter(r=>r.item==it.id).sort((a,b)=>b.km-a.km)[0];
+  if(!terakhir) return {level:'overdue',label:'Tiada Rekod',sort:-999999,last:null};
+  const nextKm=it.km?terakhir.km+it.km:null;
+  const nextDate=it.bulan?new Date(new Date(terakhir.tarikh).setMonth(new Date(terakhir.tarikh).getMonth()+it.bulan)):null;
   const bakiKm=nextKm!==null?nextKm-currentKm:null;
   const bakiHari=nextDate?Math.ceil((nextDate-new Date())/86400000):null;
   let level='ok',label='Ok';
   if((bakiKm!==null&&bakiKm<=0)||(bakiHari!==null&&bakiHari<=0)){level='overdue';label='Overdue';}
   else if((bakiKm!==null&&bakiKm<=2000)||(bakiHari!==null&&bakiHari<=60)){level='soon';label='Hampir Due';}
-  return {level,label,sort:bakiKm!==null?bakiKm:(bakiHari!==null?bakiHari*50:999999),last,nextKm,nextDate,bakiKm};
+  return {level,label,sort:bakiKm!==null?bakiKm:(bakiHari!==null?bakiHari*50:999999),last:terakhir,nextKm,nextDate,bakiKm};
 }
 function renderNextService(list){
   const perlu=list.filter(x=>x.s.level!='ok')
@@ -954,22 +963,27 @@ function renderNextService(list){
     $('nextService').innerHTML='<p style="color:#25D366">Semua ok, tiada yang perlu buat sekarang.</p>';
     return;
   }
-  let total=0;
+  let total=0, totalTanpaTayar=0;
   $('nextService').innerHTML = perlu.map(({it,s},i)=>{
     const a=anggaranKos(it);
     const tiadaRekod=!s.last;
-    if(!tiadaRekod) total+=a.kos;
+    if(!tiadaRekod){
+      total+=a.kos;
+      if(it.id!='tyre') totalTanpaTayar+=a.kos;
+    }
+    const qty=s.last?.qty||it.qty, unit=s.last?.unit||it.unit;
     return `<div class="found">
       <b style="font-size:18px;color:#FFA500">${i+1}</b>
       <div style="flex:1"><b>${it.nama}</b>
-      <span>${tiadaRekod?'Tiada rekod, check dulu sebelum tukar':s.label+' • Last '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}</span>
-      <span>Quantity: ${it.qty} ${it.unit}</span></div>
+      <span>${tiadaRekod?'Tiada rekod, check dulu sebelum tukar':s.label+' • Terakhir '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}</span>
+      <span>Quantity: ${qty} ${unit}</span></div>
       <div style="text-align:right"><b>${tiadaRekod?'Check dulu':'RM'+a.kos.toLocaleString('en-MY')}</b>
       <span>${tiadaRekod?'':a.sumber}</span></div>
     </div>`;
   }).join('')
-    + `<div class="visit">Anggaran total yang dah overdue/hampir due: RM${total.toLocaleString('en-MY')}</div>
-     <p style="color:#aaa;font-size:12px">Kos ambil dari rekod last item tu. Labor belum masuk, tambah ikut bengkel.</p>`;
+    + `<div class="visit">Anggaran total tanpa tayar: RM${totalTanpaTayar.toLocaleString('en-MY')}
+     ${total!=totalTanpaTayar?' • Sekali tayar: RM'+total.toLocaleString('en-MY'):''}</div>
+     <p style="color:#aaa;font-size:12px">Kos ambil yang lagi tinggi antara kos terakhir dengan anggaran kasar. Labor belum masuk, tambah ikut bengkel.</p>`;
 }
 function renderResult(){
   const currentKm=Number($('currentKm').value)||0;
@@ -982,8 +996,8 @@ function renderResult(){
     ${tiada?`&nbsp;<span class="big" style="color:#aaa">${tiada}</span> tiada rekod`:''}</p>`;
   $('recommend').innerHTML=list.map(({it,s})=>`
     <div class="item ${s.level}"><span class="badge ${s.level}">${s.label}</span><b>${it.nama}</b>
-    <span>${s.last?`Last: ${s.last.qty?s.last.qty+' '+(s.last.unit||'pcs')+' • ':''}${fmtKm(s.last.km)} • ${fmtDate(s.last.tarikh)} • 📍 ${s.last.tempat||'Tempat tidak direkod'}`:'Belum ada rekod, check dulu'}</span>
-    ${s.last?`<span>Next: ${s.nextKm?fmtKm(s.nextKm):''}${s.nextKm&&s.nextDate?' atau ':''}${s.nextDate?fmtDate(s.nextDate.toISOString().slice(0,10)):''}
+    <span>${s.last?`Terakhir: ${s.last.qty?s.last.qty+' '+(s.last.unit||'pcs')+' • ':''}${fmtKm(s.last.km)} • ${fmtDate(s.last.tarikh)} • 📍 ${s.last.tempat||'Tempat tidak direkod'}`:'Belum ada rekod, check dulu'}</span>
+    ${s.last?`<span>Seterusnya: ${s.nextKm?fmtKm(s.nextKm):''}${s.nextKm&&s.nextDate?' atau ':''}${s.nextDate?fmtDate(s.nextDate.toISOString().slice(0,10)):''}
     ${s.bakiKm!==null?'• '+(s.bakiKm<=0?'Dah lebih '+fmtKm(-s.bakiKm):'Lagi '+fmtKm(s.bakiKm)):''}</span>`:''}
     <span>Interval: ${it.km?fmtKm(it.km):''}${it.km&&it.bulan?' / ':''}${it.bulan?it.bulan+' bulan':''} • Quantity biasa: ${it.qty} ${it.unit}</span></div>`).join('');
   renderNextService(list);
