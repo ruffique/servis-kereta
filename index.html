@@ -59,7 +59,8 @@
   .found input[type=checkbox]{width:20px;height:20px;margin:0}
   .found span{color:#aaa;font-size:12px;display:block}
   .found select{width:auto;margin:0}
-  .visit{margin:14px 0 6px;color:#FFA500;font-size:13px;font-weight:700}
+  .visit{margin:14px 0 6px;color:#FFA500;font-size:13px;font-weight:700;cursor:pointer;
+    background:#22262f;border:1px solid #333;border-radius:10px;padding:12px}
   img.preview{max-width:100%;border-radius:10px;margin:8px 0}
   .big{font-size:26px;font-weight:800}
   .place{display:inline-block;background:#2a2e38;border-radius:20px;padding:5px 12px;font-size:12px;margin:0 6px 6px 0;cursor:pointer}
@@ -114,6 +115,10 @@
 
   <section id="step2" class="card hidden">
     <h3 style="margin-top:0" id="step2Title">Masukkan history servis</h3>
+    <div class="nav" style="margin:0 0 12px">
+      <button class="green" onclick="saveManual()">💾 Save Data</button>
+      <button onclick="collectManual().then(()=>goStep(3))">Seterusnya →</button>
+    </div>
     <div class="tabs">
       <div class="tab active" id="tabManual" onclick="showTab('manual')">✍️ Manual</div>
       <div class="tab" id="tabInvoice" onclick="showTab('invoice')">🧾 Upload Invoice</div>
@@ -134,6 +139,7 @@
       </div>
       <div id="manualRows"></div>
       <button class="secondary" onclick="addManualRow()">+ Tambah Item</button>
+      <button class="green" onclick="saveManual()">💾 Save Data</button>
       <p style="color:#aaa;font-size:12px">Mileage, tarikh dan tempat isi sekali je kat atas, semua item bawah pakai yang sama. Item yang pernah masuk akan keluar dalam pilihan, siap kategori dan quantity dia.</p>
     </div>
 
@@ -176,6 +182,10 @@
       <label>Mileage odometer sekarang (km)</label>
       <input id="currentKm" type="number" placeholder="Contoh: 207038" style="font-size:24px;font-weight:800" oninput="renderResult();saveMileage()">
       <div id="summary"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">🛒 Servis Seterusnya Ikut Priority</h3>
+      <div id="nextService"></div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">🔧 Recommended Service &amp; Due</h3>
@@ -243,7 +253,7 @@ const ITEMS = [
     'air radiator','tukar coolant','coolant flush']},
   {id:'brake_pad_front', nama:'Brake Pad Depan', km:40000, bulan:24, qty:1, unit:'set', kata:[
     'brake pad','brek pad','pad brake','pad brek','brake pad front','front brake pad','disc pad',
-    'brake pad set','pad depan','brake lining']},
+    'brake pad set','pad depan','brake lining','04465-bz250','04465 bz250']},
   {id:'brake_rear', nama:'Brake Shoe Belakang (check)', km:40000, bulan:24, qty:1, unit:'set', kata:[
     'brake shoe','brek shoe','shoe brake','brake drum','drum brake','lining belakang','shoe belakang']},
   {id:'alignment', nama:'Alignment + Balancing + Rotate', km:20000, bulan:12, qty:1, unit:'set', kata:[
@@ -265,8 +275,13 @@ const ITEMS = [
     'checking','pemeriksaan','multi point check','health check','free service inspection',
     'flrs07','flrso7','flrs 07','full inspection jln jauh','check angin tayr','check air tangki',
     'ist service','1st serv','free inspection at']},
+  {id:'aircond', nama:'Aircond', km:0, bulan:0, qty:1, unit:'pcs', kata:[
+    'blower motor','blower','motor blower','compressor','aircond compressor',
+    'condenser','cooling coil','evaporator','expansion valve','aircond gas',
+    'gas aircond','refrigerant','r134a','aircond service','servis aircond',
+    'blower resistor','resistor blower','magnetic clutch','aircond hose']},
   {id:'labor', nama:'Labor', km:0, bulan:0, qty:1, unit:'set', kata:[
-    'labour','labor','upah','kerja']},
+    'labour','labor','upah']},
   {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:[
     'throttle body cleaner','throttle cleaner','carb cleaner','carburator cleaner',
     'brake cleaner','contact cleaner','degreaser']},
@@ -277,6 +292,17 @@ const ABAIKAN = [
   'fuel system cleaner','aircond treatment','sanitizer','additional part listing',
   'pro care','windscreen washer','washer fluid'
 ];
+const ANGGARAN = {
+  engine_oil:180, spark_plug:320, atf:220, diff:120, air_filter:60,
+  cabin_filter:60, brake_fluid:80, coolant:150, brake_pad_front:250,
+  brake_rear:200, alignment:80, fanbelt:120, battery:280, lower_arm:600,
+  absorber:800, tyre:1200
+};
+const PRIORITY = {
+  engine_oil:1, spark_plug:2, brake_pad_front:3, brake_rear:4, brake_fluid:5,
+  atf:6, diff:7, tyre:8, air_filter:9, coolant:10, fanbelt:11, battery:12,
+  lower_arm:13, absorber:14, cabin_filter:15, alignment:16
+};
 let selectedCar = CARS[0];
 let currentCar = null;
 let savedCars = [];
@@ -284,6 +310,7 @@ let records = [];
 let found = [];
 let learned = [];
 let editingIndex = null;
+let openVisits = new Set();
 let user = null;
 
 const $ = id => document.getElementById(id);
@@ -294,6 +321,16 @@ const fmtDate = d => { if(!d) return '-'; const [y,m,dd]=d.split('-'); return dd
 const carLabel = () => `${selectedCar.model} ${$('varian').value} ${$('tahun').value}${$('noPlate').value.trim()?' • '+$('noPlate').value.trim().toUpperCase():''}`;
 const unitOptions = sel => UNITS.map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
 function setStatus(msg){ $('status').textContent = msg||''; }
+function toggleVisit(key){
+  if(openVisits.has(key)) openVisits.delete(key); else openVisits.add(key);
+  renderRecords();
+}
+function anggaranKos(it){
+  const last=records.filter(r=>r.item==it.id && Number(r.kos)>0)
+    .sort((a,b)=>b.km-a.km)[0];
+  if(last) return {kos:Number(last.kos), sumber:'kos last '+fmtDate(last.tarikh)};
+  return {kos:ANGGARAN[it.id]||0, sumber:'anggaran kasar'};
+}
 
 // ---------- Auth ----------
 async function login(){
@@ -331,8 +368,8 @@ async function loadAll(){
 function renderSavedCars(){
   $('savedCars').innerHTML = savedCars.length
     ? '<label>Kereta tersimpan</label><div style="margin-bottom:12px">'
-      + savedCars.map(c=>`<span class="place" onclick="pilihKereta('${c.id}')">${c.model} ${c.varian||''} • ${c.no_plate}</span>`).join('')
-      + '</div>'
+            + savedCars.map(c=>`<span class="place" onclick="pilihKereta('${c.id}')">${c.model} ${c.varian||''} • ${c.no_plate}</span>`).join('')
+            + '</div>'
     : '';
 }
 async function pilihKereta(id){
@@ -445,11 +482,11 @@ function detectItem(text, strict=false){
   if(t.length<2) return null;
   if(ABAIKAN.some(k=>t.includes(normalize(k)))) return null;
   const pernah=learned.find(l=>normalize(l.nama)==t);
-  if(pernah) return {item:pernah.item, score:100, matched:pernah.nama, confidence:'Pernah masuk', learned:pernah};
+  if(pernah && !(pernah.item=='lain' && ITEMS.some(it=>it.id!='lain' && it.kata.some(k=>t.includes(normalize(k))))))
+    return {item:pernah.item, score:100, matched:pernah.nama, confidence:'Pernah masuk', learned:pernah};
   let best=null;
   ITEMS.forEach(it=>{
     if(it.id=='diff' && !selectedCar.diff) return;
-    if(it.id=='labor') return;
     it.kata.forEach(k=>{
       const kk=normalize(k);
       let score=0;
@@ -479,7 +516,6 @@ function detectTop3(text){
   if(ABAIKAN.some(k=>t.includes(normalize(k)))) return [];
   ITEMS.forEach(it=>{
     if(it.id=='diff' && !selectedCar.diff) return;
-    if(it.id=='labor') return;
     it.kata.forEach(k=>{
       const kk=normalize(k); let score=0;
       if(t===kk) score=100;
@@ -610,6 +646,16 @@ async function collectManual(){
   await insertRecords(list);
   $('manualRows').innerHTML=''; addManualRow();
 }
+async function saveManual(){
+  if(editingIndex!==null){ await saveEdit(); return; }
+  const sebelum=records.length;
+  await collectManual();
+  if(records.length>sebelum){
+    setStatus('Data dah save. Boleh masuk visit lain atau tekan Seterusnya.');
+    $('mSharedKm').value=''; $('mSharedTarikh').value='';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+}
 function editRecord(idx){
   const r=records[idx];
   editingIndex=idx;
@@ -663,11 +709,11 @@ function renderPlaces(){
 function isiFilter(){
   const itemSedia=$('filterItem').value, tempatSedia=$('filterTempat').value;
   $('filterItem').innerHTML='<option value="">Semua item</option>'
-    + ITEMS.map(i=>`<option value="${i.id}">${i.nama}</option>`).join('');
+        + ITEMS.map(i=>`<option value="${i.id}">${i.nama}</option>`).join('');
   $('filterItem').value=itemSedia;
   const places=[...new Set(records.map(r=>r.tempat).filter(Boolean))];
   $('filterTempat').innerHTML='<option value="">Semua tempat servis</option>'
-    + places.map(p=>`<option>${p}</option>`).join('');
+        + places.map(p=>`<option>${p}</option>`).join('');
   $('filterTempat').value=tempatSedia;
 }
 function resetFilter(){
@@ -700,22 +746,25 @@ function renderRecords(){
     const key=r.km+'|'+r.tarikh+'|'+(r.tempat||'');
     (visits[key]=visits[key]||[]).push(r);
   });
-  $('recordList').innerHTML = Object.values(visits).map(list=>{
+  const filterAktif = fItem || fTempat || fDari || fHingga || q;
+  $('recordList').innerHTML = Object.entries(visits).map(([key,list])=>{
     const r0=list[0];
     const total=list.reduce((s,r)=>s+(Number(r.kos)||0),0);
     const labor=list.filter(r=>r.item=='labor').reduce((s,r)=>s+(Number(r.kos)||0),0);
     const part=total-labor;
-    return `<div class="visit">🧾 Visit ${fmtKm(r0.km)} • ${fmtDate(r0.tarikh)} • 📍 ${r0.tempat||'Tempat tidak direkod'}
+    const terbuka = filterAktif || openVisits.has(key);
+    return `<div class="visit" onclick="toggleVisit('${key.replace(/'/g,"\\'")}')">
+      ${terbuka?'▼':'▶'} 🧾 Visit ${fmtKm(r0.km)} • ${fmtDate(r0.tarikh)} • 📍 ${r0.tempat||'Tempat tidak direkod'}
       ${total?' • Total RM'+total.toLocaleString('en-MY'):''}
       ${labor?' (Labor RM'+labor.toLocaleString('en-MY')+' + Part RM'+part.toLocaleString('en-MY')+')':''}
       (${list.length} item)</div>`
-    + list.map(r=>{
+        + (terbuka ? list.map(r=>{
         const idx=records.indexOf(r);
         return `<div class="found"><div style="flex:1"><b>${itemName(r.item)}</b>
           <span>${r.namaAsal&&normalize(r.namaAsal)!=normalize(itemName(r.item))?'"'+r.namaAsal+'" • ':''}${r.qty?r.qty+' '+(r.unit||'pcs')+' • ':''}${r.kos?'RM'+Number(r.kos).toLocaleString('en-MY'):'Kos tidak direkod'}</span></div>
           <button class="secondary small" onclick="editRecord(${idx})">Edit</button>
           <button class="secondary small" onclick="deleteRecord(${idx})">Padam</button></div>`;
-      }).join('');
+      }).join('') : '');
   }).join('');
 }
 
@@ -766,8 +815,8 @@ async function scanInvoices(){
     catch(e){ ralat += 'Proses: ' + (e.message||e) + '\n'; }
     const gabung = textAsal + '\n' + textProses;
     allText += '\n--- '+file.name+' [asal] ---\n' + textAsal
-             + '\n--- '+file.name+' [proses] ---\n' + textProses
-             + (ralat ? '\n--- RALAT ---\n' + ralat : '');
+                          + '\n--- '+file.name+' [proses] ---\n' + textProses
+                          + (ralat ? '\n--- RALAT ---\n' + ralat : '');
     if(gabung.trim()) detectFromInvoice(gabung);
   }
   $('ocrText').textContent=allText;
@@ -869,8 +918,8 @@ function renderFound(){
   };
   $('foundItems').innerHTML =
     (labor.length?`<div class="visit">🔧 LABOR (${labor.length} item${total(labor)?' • RM'+total(labor).toLocaleString('en-MY'):''})</div>`+labor.map(baris).join(''):'')
-    + (part.length?`<div class="visit">🧩 PART (${part.length} item${total(part)?' • RM'+total(part).toLocaleString('en-MY'):''})</div>`+part.map(baris).join(''):'')
-    + (found.length?`<div class="visit">🧾 Total visit: RM${total(found).toLocaleString('en-MY')}</div>
+        + (part.length?`<div class="visit">🧩 PART (${part.length} item${total(part)?' • RM'+total(part).toLocaleString('en-MY'):''})</div>`+part.map(baris).join(''):'')
+        + (found.length?`<div class="visit">🧾 Total visit: RM${total(found).toLocaleString('en-MY')}</div>
        <button class="green" onclick="addFound()">✓ Masukkan Item Ditick</button>`:'');
 }
 async function addFound(){
@@ -898,19 +947,46 @@ function statusOf(it, currentKm){
   else if((bakiKm!==null&&bakiKm<=2000)||(bakiHari!==null&&bakiHari<=60)){level='soon';label='Hampir Due';}
   return {level,label,sort:bakiKm!==null?bakiKm:(bakiHari!==null?bakiHari*50:999999),last,nextKm,nextDate,bakiKm};
 }
+function renderNextService(list){
+  const perlu=list.filter(x=>x.s.level!='ok')
+    .sort((a,b)=>(PRIORITY[a.it.id]||99)-(PRIORITY[b.it.id]||99));
+  if(!perlu.length){
+    $('nextService').innerHTML='<p style="color:#25D366">Semua ok, tiada yang perlu buat sekarang.</p>';
+    return;
+  }
+  let total=0;
+  $('nextService').innerHTML = perlu.map(({it,s},i)=>{
+    const a=anggaranKos(it);
+    const tiadaRekod=!s.last;
+    if(!tiadaRekod) total+=a.kos;
+    return `<div class="found">
+      <b style="font-size:18px;color:#FFA500">${i+1}</b>
+      <div style="flex:1"><b>${it.nama}</b>
+      <span>${tiadaRekod?'Tiada rekod, check dulu sebelum tukar':s.label+' • Last '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}</span>
+      <span>Quantity: ${it.qty} ${it.unit}</span></div>
+      <div style="text-align:right"><b>${tiadaRekod?'Check dulu':'RM'+a.kos.toLocaleString('en-MY')}</b>
+      <span>${tiadaRekod?'':a.sumber}</span></div>
+    </div>`;
+  }).join('')
+    + `<div class="visit">Anggaran total yang dah overdue/hampir due: RM${total.toLocaleString('en-MY')}</div>
+     <p style="color:#aaa;font-size:12px">Kos ambil dari rekod last item tu. Labor belum masuk, tambah ikut bengkel.</p>`;
+}
 function renderResult(){
   const currentKm=Number($('currentKm').value)||0;
   const list=ITEMS.filter(i=>(i.km||i.bulan)&&(i.id!='diff'||selectedCar.diff))
     .map(it=>({it,s:statusOf(it,currentKm)})).sort((a,b)=>a.s.sort-b.s.sort);
-  $('summary').innerHTML=`<p><span class="big" style="color:#ff8fa3">${list.filter(x=>x.s.level=='overdue').length}</span> overdue
+  const tiada=list.filter(x=>!x.s.last).length;
+  $('summary').innerHTML=`<p><span class="big" style="color:#ff8fa3">${list.filter(x=>x.s.level=='overdue'&&x.s.last).length}</span> overdue
     &nbsp;<span class="big" style="color:#FFA500">${list.filter(x=>x.s.level=='soon').length}</span> hampir due
-    &nbsp;<span class="big" style="color:#25D366">${list.filter(x=>x.s.level=='ok').length}</span> ok</p>`;
+    &nbsp;<span class="big" style="color:#25D366">${list.filter(x=>x.s.level=='ok').length}</span> ok
+    ${tiada?`&nbsp;<span class="big" style="color:#aaa">${tiada}</span> tiada rekod`:''}</p>`;
   $('recommend').innerHTML=list.map(({it,s})=>`
     <div class="item ${s.level}"><span class="badge ${s.level}">${s.label}</span><b>${it.nama}</b>
     <span>${s.last?`Last: ${s.last.qty?s.last.qty+' '+(s.last.unit||'pcs')+' • ':''}${fmtKm(s.last.km)} • ${fmtDate(s.last.tarikh)} • 📍 ${s.last.tempat||'Tempat tidak direkod'}`:'Belum ada rekod, check dulu'}</span>
     ${s.last?`<span>Next: ${s.nextKm?fmtKm(s.nextKm):''}${s.nextKm&&s.nextDate?' atau ':''}${s.nextDate?fmtDate(s.nextDate.toISOString().slice(0,10)):''}
     ${s.bakiKm!==null?'• '+(s.bakiKm<=0?'Dah lebih '+fmtKm(-s.bakiKm):'Lagi '+fmtKm(s.bakiKm)):''}</span>`:''}
     <span>Interval: ${it.km?fmtKm(it.km):''}${it.km&&it.bulan?' / ':''}${it.bulan?it.bulan+' bulan':''} • Quantity biasa: ${it.qty} ${it.unit}</span></div>`).join('');
+  renderNextService(list);
 }
 function exportData(){
   formatPlate();
