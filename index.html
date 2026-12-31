@@ -59,6 +59,10 @@
   .found input[type=checkbox]{width:20px;height:20px;margin:0}
   .found span{color:#aaa;font-size:12px;display:block}
   .found select{width:auto;margin:0}
+  .found.overdue{border-left:6px solid #C8102E;background:#2a1015}
+  .found.soon{border-left:6px solid #FFA500;background:#2a2010}
+  .lbl-overdue{color:#ff8fa3;font-weight:700}
+  .lbl-soon{color:#FFA500;font-weight:700}
   .visit{margin:14px 0 6px;color:#FFA500;font-size:13px;font-weight:700;cursor:pointer;
     background:#22262f;border:1px solid #333;border-radius:10px;padding:12px}
   img.preview{max-width:100%;border-radius:10px;margin:8px 0}
@@ -116,7 +120,7 @@
   <section id="step2" class="card hidden">
     <h3 style="margin-top:0" id="step2Title">Masukkan history servis</h3>
     <div class="nav" style="margin:0 0 12px">
-      <button class="green" onclick="saveManual()">💾 Save Data</button>
+      <span></span>
       <button onclick="collectManual().then(()=>goStep(3))">Seterusnya →</button>
     </div>
     <div class="tabs">
@@ -331,6 +335,7 @@ const $ = id => document.getElementById(id);
 const itemName = id => ITEMS.find(i=>i.id==id)?.nama || id;
 const itemDef = id => ITEMS.find(i=>i.id==id) || {};
 const fmtKm = n => Number(n).toLocaleString('en-MY')+' km';
+const fmtRM = n => 'RM'+Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtDate = d => { if(!d) return '-'; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; };
 const carLabel = () => `${selectedCar.model} ${$('varian').value} ${$('tahun').value}${$('noPlate').value.trim()?' • '+$('noPlate').value.trim().toUpperCase():''}`;
 const unitOptions = sel => UNITS.map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
@@ -355,13 +360,13 @@ function teksNextService(){
     const tiada=!s.last;
     if(!tiada){ total+=a.kos; if(it.id!='tyre') totalTanpaTayar+=a.kos; }
     const qty=s.last?.qty||it.qty, unit=s.last?.unit||it.unit;
-    return `${i+1}. ${it.nama} (${qty} ${unit}) - ${tiada?'Check dulu':'RM'+a.kos.toLocaleString('en-MY')}`
+    return `${i+1}. ${it.nama} (${qty} ${unit}) - ${tiada?'Check dulu':fmtRM(a.kos)}`
       +`\n   ${tiada?'Tiada rekod':s.label+' • Terakhir '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}`;
   });
   return `Servis Seterusnya - ${carLabel()}\nMileage: ${fmtKm(currentKm)}\n\n`
         + baris.join('\n')
-        + `\n\nAnggaran total tanpa tayar: RM${totalTanpaTayar.toLocaleString('en-MY')}`
-        + (total!=totalTanpaTayar?`\nSekali tayar: RM${total.toLocaleString('en-MY')}`:'')
+        + `\n\nAnggaran total tanpa tayar: ${fmtRM(totalTanpaTayar)}`
+        + (total!=totalTanpaTayar?`\nSekali tayar: ${fmtRM(total)}`:'')
         + `\nLabor belum masuk.`;
 }
 async function exportNextText(){
@@ -384,7 +389,8 @@ function exportNextImage(){
   x.fillStyle='#C8102E'; x.fillRect(0,0,lebar,8);
   teks.forEach((t,i)=>{
     x.fillStyle = i==0 ? '#ffffff'
-      : (t.startsWith('Anggaran')||t.startsWith('Sekali')) ? '#FFA500' : '#dddddd';
+      : (t.startsWith('Anggaran')||t.startsWith('Sekali')) ? '#FFA500'
+      : t.includes('Overdue') ? '#ff8fa3' : '#dddddd';
     x.font = (i==0?'bold 30px':'24px')+' system-ui, Arial';
     x.fillText(t.replace(/•/g,'-'), 36, 58+i*34);
   });
@@ -401,14 +407,12 @@ function renderKosSummary(){
   records.forEach(r=>ikutKategori[r.item]=(ikutKategori[r.item]||0)+(Number(r.kos)||0));
   const top=Object.entries(ikutKategori).sort((a,b)=>b[1]-a[1]).slice(0,5);
   $('kosSummary').innerHTML=`
-    <p><span class="big">RM${total.toLocaleString('en-MY')}</span> total kos rekod</p>
-    <p style="color:#aaa">Part RM${part.toLocaleString('en-MY')} • Labor RM${labor.toLocaleString('en-MY')} • ${records.length} rekod</p>
+    <p><span class="big">${fmtRM(total)}</span> total kos rekod</p>
+    <p style="color:#aaa">Part ${fmtRM(part)} • Labor ${fmtRM(labor)} • ${records.length} rekod</p>
     <p>Kos/km ikut mileage terkini (${fmtKm(currentKm)}):
        <b>RM${currentKm?(total/currentKm).toFixed(2):'0.00'}/km</b></p>
-    ${top.map(([id,k])=>`<div class="found"><div style="flex:1">${itemName(id)}</div><b>RM${k.toLocaleString('en-MY')}</b></div>`).join('')}`;
+    ${top.map(([id,k])=>`<div class="found"><div style="flex:1">${itemName(id)}</div><b>${fmtRM(k)}</b></div>`).join('')}`;
 }
-
-// ---------- Auth ----------
 async function login(){
   const email=$('email').value.trim();
   if(!email) return alert('Masuk email dulu');
@@ -428,8 +432,6 @@ sb.auth.onAuthStateChange(async (_event, session)=>{
   $('userInfo').textContent = user ? 'Login sebagai '+user.email : 'Belum login';
   if(user) await loadAll();
 });
-
-// ---------- Database ----------
 async function loadAll(){
   setStatus('Memuatkan data...');
   const {data:cars, error:e1}=await sb.from('cars').select('*').order('created_at');
@@ -777,7 +779,7 @@ function renderPlaces(){
     ? places.map(p=>{
         const count=records.filter(r=>r.tempat==p).length;
         const total=records.filter(r=>r.tempat==p).reduce((s,r)=>s+(Number(r.kos)||0),0);
-        return `<span class="place" onclick="document.getElementById('filterTempat').value='${p.replace(/'/g,"\\'")}';renderRecords()">📍 ${p} • ${count} rekod${total?' • RM'+total.toLocaleString('en-MY'):''}</span>`;
+        return `<span class="place" onclick="document.getElementById('filterTempat').value='${p.replace(/'/g,"\\'")}';renderRecords()">📍 ${p} • ${count} rekod${total?' • '+fmtRM(total):''}</span>`;
       }).join('')
     : '<span style="color:#aaa;font-size:13px">Belum ada tempat direkod.</span>';
 }
@@ -813,7 +815,7 @@ function renderRecords(){
         || (r.tempat||'').toLowerCase().includes(q)));
   const totalFilter=sorted.reduce((s,r)=>s+(Number(r.kos)||0),0);
   $('filterInfo').textContent = sorted.length
-    ? `Tunjuk ${sorted.length} dari ${records.length} rekod${totalFilter?' • Total RM'+totalFilter.toLocaleString('en-MY'):''}`
+    ? `Tunjuk ${sorted.length} dari ${records.length} rekod${totalFilter?' • Total '+fmtRM(totalFilter):''}`
     : 'Tiada rekod ikut filter ni.';
   if(!sorted.length){ $('recordList').innerHTML=''; return; }
   const visits={};
@@ -830,13 +832,13 @@ function renderRecords(){
     const terbuka = filterAktif || openVisits.has(key);
     return `<div class="visit" onclick="toggleVisit('${key.replace(/'/g,"\\'")}')">
       ${terbuka?'▼':'▶'} 🧾 Visit ${fmtKm(r0.km)} • ${fmtDate(r0.tarikh)} • 📍 ${r0.tempat||'Tempat tidak direkod'}
-      ${total?' • Total RM'+total.toLocaleString('en-MY'):''}
-      ${labor?' (Labor RM'+labor.toLocaleString('en-MY')+' + Part RM'+part.toLocaleString('en-MY')+')':''}
+      ${total?' • Total '+fmtRM(total):''}
+      ${labor?' (Labor '+fmtRM(labor)+' + Part '+fmtRM(part)+')':''}
       (${list.length} item)</div>`
         + (terbuka ? list.map(r=>{
         const idx=records.indexOf(r);
         return `<div class="found"><div style="flex:1"><b>${itemName(r.item)}</b>
-          <span>${r.namaAsal&&normalize(r.namaAsal)!=normalize(itemName(r.item))?'"'+r.namaAsal+'" • ':''}${r.qty?r.qty+' '+(r.unit||'pcs')+' • ':''}${r.kos?'RM'+Number(r.kos).toLocaleString('en-MY'):'Kos tidak direkod'}</span></div>
+          <span>${r.namaAsal&&normalize(r.namaAsal)!=normalize(itemName(r.item))?'"'+r.namaAsal+'" • ':''}${r.qty?r.qty+' '+(r.unit||'pcs')+' • ':''}${r.kos?fmtRM(r.kos):'Kos tidak direkod'}</span></div>
           <button class="secondary small" onclick="editRecord(${idx})">Edit</button>
           <button class="secondary small" onclick="deleteRecord(${idx})">Padam</button></div>`;
       }).join('') : '');
@@ -896,7 +898,7 @@ async function scanInvoices(){
   $('scanProgress').style.width='100%';
   const total=found.reduce((s,f)=>s+(Number(f.kos)||0),0);
   $('scanStatus').textContent = found.length
-    ? `Jumpa ${found.length} item${total?' • Total RM'+total.toLocaleString('en-MY'):''}. Check kategori, quantity, kos, tempat, mileage dan tarikh.`
+    ? `Jumpa ${found.length} item${total?' • Total '+fmtRM(total):''}. Check kategori, quantity, kos, tempat, mileage dan tarikh.`
     : 'Tak jumpa item servis. Buka teks OCR kat bawah untuk tengok bacaan dia.';
   $('scanBtn').disabled=false;
   renderFound();
@@ -990,9 +992,9 @@ function renderFound(){
     </div>`;
   };
   $('foundItems').innerHTML =
-    (labor.length?`<div class="visit">🔧 LABOR (${labor.length} item${total(labor)?' • RM'+total(labor).toLocaleString('en-MY'):''})</div>`+labor.map(baris).join(''):'')
-        + (part.length?`<div class="visit">🧩 PART (${part.length} item${total(part)?' • RM'+total(part).toLocaleString('en-MY'):''})</div>`+part.map(baris).join(''):'')
-        + (found.length?`<div class="visit">🧾 Total visit: RM${total(found).toLocaleString('en-MY')}</div>
+    (labor.length?`<div class="visit">🔧 LABOR (${labor.length} item${total(labor)?' • '+fmtRM(total(labor)):''})</div>`+labor.map(baris).join(''):'')
+        + (part.length?`<div class="visit">🧩 PART (${part.length} item${total(part)?' • '+fmtRM(total(part)):''})</div>`+part.map(baris).join(''):'')
+        + (found.length?`<div class="visit">🧾 Total visit: ${fmtRM(total(found))}</div>
        <button class="green" onclick="addFound()">✓ Masukkan Item Ditick</button>`:'');
 }
 async function addFound(){
@@ -1037,17 +1039,17 @@ function renderNextService(list){
       if(it.id!='tyre') totalTanpaTayar+=a.kos;
     }
     const qty=s.last?.qty||it.qty, unit=s.last?.unit||it.unit;
-    return `<div class="found">
+    return `<div class="found ${s.level}">
       <b style="font-size:18px;color:#FFA500">${i+1}</b>
       <div style="flex:1"><b>${it.nama}</b>
-      <span>${tiadaRekod?'Tiada rekod, check dulu sebelum tukar':s.label+' • Terakhir '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}</span>
+      <span>${tiadaRekod?'Tiada rekod, check dulu sebelum tukar':`<span class="lbl-${s.level}">${s.label}</span> • Terakhir ${fmtKm(s.last.km)} • ${fmtDate(s.last.tarikh)}`}</span>
       <span>Quantity: ${qty} ${unit}</span></div>
-      <div style="text-align:right"><b>${tiadaRekod?'Check dulu':'RM'+a.kos.toLocaleString('en-MY')}</b>
+      <div style="text-align:right"><b>${tiadaRekod?'Check dulu':fmtRM(a.kos)}</b>
       <span>${tiadaRekod?'':a.sumber}</span></div>
     </div>`;
   }).join('')
-    + `<div class="visit">Anggaran total tanpa tayar: RM${totalTanpaTayar.toLocaleString('en-MY')}
-     ${total!=totalTanpaTayar?' • Sekali tayar: RM'+total.toLocaleString('en-MY'):''}</div>
+    + `<div class="visit">Anggaran total tanpa tayar: ${fmtRM(totalTanpaTayar)}
+     ${total!=totalTanpaTayar?' • Sekali tayar: '+fmtRM(total):''}</div>
      <p style="color:#aaa;font-size:12px">Kos ambil yang lagi tinggi antara kos terakhir dengan anggaran kasar. Labor belum masuk, tambah ikut bengkel.</p>`;
 }
 function renderResult(){
