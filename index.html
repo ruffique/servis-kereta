@@ -54,8 +54,8 @@
   .found{display:flex;gap:10px;align-items:center;background:#22262f;border:1px solid #333;border-radius:10px;padding:10px;margin-bottom:6px;flex-wrap:wrap}
   .found span{color:#aaa;font-size:12px;display:block}
   .found select{width:auto;margin:0}
-  .lbl-overdue{color:#fff;background:#C8102E;font-weight:700;padding:1px 8px;border-radius:20px;display:inline-block}
-  .lbl-soon{color:#000;background:#FFA500;font-weight:700;padding:1px 8px;border-radius:20px;display:inline-block}
+  .found span.lbl-overdue{color:#fff;background:#C8102E;font-weight:700;padding:1px 8px;border-radius:20px;display:inline-block}
+  .found span.lbl-soon{color:#000;background:#FFA500;font-weight:700;padding:1px 8px;border-radius:20px;display:inline-block}
   .visit{margin:14px 0 6px;color:#FFA500;font-size:13px;font-weight:700;cursor:pointer;
     background:#22262f;border:1px solid #333;border-radius:10px;padding:12px}
   .big{font-size:26px;font-weight:800}
@@ -111,10 +111,8 @@
       <span></span>
       <button onclick="collectManual().then(()=>goStep(3))">Seterusnya →</button>
     </div>
-
     <datalist id="tempatList"></datalist>
     <datalist id="itemList"></datalist>
-
     <div id="editBanner" class="entry hidden" style="border-color:#FFA500"></div>
     <div class="entry" style="border-color:#C8102E">
       <b>🧾 Visit ni</b>
@@ -128,10 +126,8 @@
     <button class="secondary" onclick="addManualRow()">+ Tambah Item</button>
     <button class="green" onclick="saveManual()">💾 Save Data</button>
     <p style="color:#aaa;font-size:12px">Mileage, tarikh dan tempat isi sekali je kat atas, semua item bawah pakai yang sama. Item yang pernah masuk akan keluar dalam pilihan, siap kategori dan quantity dia.</p>
-
     <h4>📍 Tempat servis pernah pergi</h4>
     <div id="placeList"><span style="color:#aaa;font-size:13px">Belum ada tempat direkod.</span></div>
-
     <h4>Rekod yang dah masuk (<span id="recordCount">0</span>)</h4>
     <div class="grid3">
       <select id="filterItem" onchange="renderRecords()" style="margin:0"></select>
@@ -189,7 +185,6 @@
 const SUPABASE_URL = 'https://nvpnghiunrzfcxzzhdqy.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im52cG5naGl1bnJ6ZmN4enpoZHF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NjI1NzcsImV4cCI6MjExNDIzODU3N30.gh5a73dsXjiqA-BmSOD7nrp6SCvqSos5NP_4tZx8oSU';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
 const CARS = [
   {model:'Aruz', varian:['1.5 X','1.5 AV'], enjin:'1.5L 2NR-VE', tayar:'215/60R17 (AV) / 215/65R16 (X)', diff:true, gearbox:'4AT'},
   {model:'Myvi', varian:['1.3 G','1.5 H','1.5 AV'], enjin:'1.3/1.5L', tayar:'185/55R15', diff:false, gearbox:'D-CVT'},
@@ -204,413 +199,280 @@ const CARS = [
 ];
 const UNITS = ['pcs','L','botol','set','biji'];
 const ITEMS = [
-  {id:'engine_oil', nama:'Minyak Enjin', km:8000, bulan:6, qty:3.5, unit:'L', kata:[
-    'engine oil','minyak enjin','minyak hitam','minyak engine','fully synthetic','fully syn',
-    'semi synthetic','semi syn','mineral oil','syntium','petronas syntium','shell helix','helix',
-    'castrol','mobil 1','motul','liquimoly','liqui moly','0w-20','0w20','5w-30','5w30','5w-40','5w40',
-    '10w-30','10w30','10w-40','10w40','genuine oil','perodua oil',
-    'servis minyak','tukar minyak','oil change','lube service']},
-  {id:'oil_filter', nama:'Oil Filter', km:8000, bulan:6, qty:1, unit:'pcs', kata:[
-    'oil filter','element oil filter','element s/a oil filter','filter minyak','penapis minyak']},
-  {id:'spark_plug', nama:'Spark Plug Iridium', km:100000, bulan:60, qty:4, unit:'biji', kata:[
-    'spark plug','plug iridium','iridium plug','sparkplug','plug enjin','busi','ngk','denso plug','tukar plug']},
-  {id:'atf', nama:'ATF / Minyak Gearbox', km:40000, bulan:24, qty:3, unit:'L', kata:[
-    'atf','auto transmission fluid','auto transmission oil','transmission oil','transmission fluid',
-    'minyak gearbox','minyak gear','gear oil auto','auto gear oil','cvt fluid','cvt oil','minyak cvt',
-    'd3-sp','d3 sp','sp-iii','sp iii','atf d3','gearbox oil','tukar minyak gear','atf filter']},
-  {id:'diff', nama:'Rear Differential / Axle Oil', km:40000, bulan:24, qty:2, unit:'L', kata:[
-    'differential','rear differential','axle oil','rear diff','diff oil','minyak axle','minyak differential',
-    'hypoid gear oil','80w-90','80w90','75w-90','75w90',
-    '90 gl5','90 gl-5','gl-5','gl5','sae 90','gear oil 90']},
-  {id:'air_filter', nama:'Air Cleaner Filter', km:20000, bulan:12, qty:1, unit:'pcs', kata:[
-    'air cleaner','air filter','element air','air cleaner filter','filter angin','penapis udara',
-    'air filter element','cleaner filter','filter enjin',
-    'air clear','air clear filter','element s/a','s/a air','element air clear']},
-  {id:'cabin_filter', nama:'Cabin Filter', km:30000, bulan:18, qty:1, unit:'pcs', kata:[
-    'cabin filter','filter aircond','aircond filter','filter kabin','cabin air filter','charcoal filter',
-    'filter ekon','pollen filter']},
-  {id:'brake_fluid', nama:'Brake Fluid', km:40000, bulan:24, qty:1, unit:'botol', kata:[
-    'brake fluid','minyak brake','minyak brek','dot 3','dot3','dot 4','dot4','brake oil']},
-  {id:'coolant', nama:'Radiator Coolant', km:80000, bulan:48, qty:4, unit:'L', kata:[
-    'coolant','radiator coolant','air coolant','long life coolant','anti freeze','antifreeze',
-    'air radiator','tukar coolant','coolant flush']},
-  {id:'brake_pad_front', nama:'Brake Pad Depan', km:40000, bulan:24, qty:1, unit:'set', kata:[
-    'brake pad','brek pad','pad brake','pad brek','brake pad front','front brake pad','disc pad',
-    'brake pad set','pad depan','brake lining','04465-bz250','04465 bz250']},
-  {id:'brake_rear', nama:'Brake Shoe Belakang (check)', km:40000, bulan:24, qty:1, unit:'set', kata:[
-    'brake shoe','brek shoe','shoe brake','brake drum','drum brake','lining belakang','shoe belakang']},
-  {id:'alignment', nama:'Alignment + Balancing + Rotate', km:20000, bulan:12, qty:1, unit:'set', kata:[
-    'alignment','balancing','wheel alignment','wheel balancing','rotate tyre','tyre rotation',
-    'rotate tayar','allignment','aligment','balancing tayar','alignment tayar']},
-  {id:'fanbelt', nama:'Fan Belt', km:80000, bulan:48, qty:1, unit:'pcs', kata:[
-    'fan belt','fanbelt','drive belt','v-belt','vbelt','belting','tali kipas','serpentine belt','belt set']},
-  {id:'battery', nama:'Bateri', km:0, bulan:24, qty:1, unit:'biji', kata:[
-    'battery','bateri','car battery','bateri kereta','amaron','century battery','yokohama battery']},
-  {id:'lower_arm', nama:'Front Lower Arm', km:100000, bulan:60, qty:2, unit:'pcs', kata:[
-    'lower arm','front lower arm','arm bawah','control arm','lower arm bush']},
-  {id:'absorber', nama:'Absorber (check)', km:80000, bulan:60, qty:2, unit:'pcs', kata:[
-    'absorber','shock absorber','absorber mounting','mounting absorber','kyb','suspension']},
-  {id:'tyre', nama:'Tayar', km:60000, bulan:48, qty:2, unit:'biji', kata:[
-    'tyre','tayar','tire','215/60r17','215/65r16','185/55r15','175/65r14','195/60r16','205/60r17',
-    'michelin','bridgestone','continental','toyo','yokohama tyre','goodyear','hankook']},
-  {id:'inspection', nama:'Inspection / Checking', km:0, bulan:0, qty:1, unit:'set', kata:[
-    'inspection','free inspection','1st service','first service','full inspection','check angin',
-    'checking','pemeriksaan','multi point check','health check','free service inspection',
-    'flrs07','flrso7','flrs 07','full inspection jln jauh','check angin tayr','check air tangki',
-    'ist service','1st serv','free inspection at']},
-  {id:'aircond', nama:'Aircond', km:0, bulan:0, qty:1, unit:'pcs', kata:[
-    'blower motor','blower','motor blower','compressor','aircond compressor',
-    'condenser','cooling coil','evaporator','expansion valve','aircond gas',
-    'gas aircond','refrigerant','r134a','aircond service','servis aircond',
-    'blower resistor','resistor blower','magnetic clutch','aircond hose']},
-  {id:'labor', nama:'Labor', km:0, bulan:0, qty:1, unit:'set', kata:[
-    'labour','labor','upah']},
-  {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:[
-    'throttle body cleaner','throttle cleaner','carb cleaner','carburator cleaner',
-    'brake cleaner','contact cleaner','degreaser',
-    'profile cover gasket','valve cover gasket','rocker cover gasket','cover gasket',
-    'head gasket','gasket set','oil seal','seal cover',
-    'drain plug gasket','drain plug washer','plug gasket engine oil',
-    'gasket rr axle','rr axle gasket','gasket rear axle','rear axle gasket',
-    'gasket rear differential','axle gasket']},
+  {id:'engine_oil', nama:'Minyak Enjin', km:8000, bulan:6, qty:3.5, unit:'L', kata:['engine oil','minyak enjin','minyak hitam','minyak engine','fully synthetic','fully syn','semi synthetic','semi syn','mineral oil','syntium','petronas syntium','shell helix','helix','castrol','mobil 1','motul','liquimoly','liqui moly','0w-20','0w20','5w-30','5w30','5w-40','5w40','10w-30','10w30','10w-40','10w40','genuine oil','perodua oil','servis minyak','tukar minyak','oil change','lube service']},
+  {id:'oil_filter', nama:'Oil Filter', km:8000, bulan:6, qty:1, unit:'pcs', kata:['oil filter','element oil filter','element s/a oil filter','filter minyak','penapis minyak']},
+  {id:'spark_plug', nama:'Spark Plug Iridium', km:100000, bulan:60, qty:4, unit:'biji', kata:['spark plug','plug iridium','iridium plug','sparkplug','plug enjin','busi','ngk','denso plug','tukar plug']},
+  {id:'atf', nama:'ATF / Minyak Gearbox', km:40000, bulan:24, qty:3, unit:'L', kata:['atf','auto transmission fluid','auto transmission oil','transmission oil','transmission fluid','minyak gearbox','minyak gear','gear oil auto','auto gear oil','cvt fluid','cvt oil','minyak cvt','d3-sp','d3 sp','sp-iii','sp iii','atf d3','gearbox oil','tukar minyak gear','atf filter']},
+  {id:'diff', nama:'Rear Differential / Axle Oil', km:40000, bulan:24, qty:2, unit:'L', kata:['differential','rear differential','axle oil','rear diff','diff oil','minyak axle','minyak differential','hypoid gear oil','80w-90','80w90','75w-90','75w90','90 gl5','90 gl-5','gl-5','gl5','sae 90','gear oil 90']},
+  {id:'air_filter', nama:'Air Cleaner Filter', km:20000, bulan:12, qty:1, unit:'pcs', kata:['air cleaner','air filter','element air','air cleaner filter','filter angin','penapis udara','air filter element','cleaner filter','filter enjin','air clear','air clear filter','element s/a','s/a air','element air clear']},
+  {id:'cabin_filter', nama:'Cabin Filter', km:30000, bulan:18, qty:1, unit:'pcs', kata:['cabin filter','filter aircond','aircond filter','filter kabin','cabin air filter','charcoal filter','filter ekon','pollen filter']},
+  {id:'brake_fluid', nama:'Brake Fluid', km:40000, bulan:24, qty:1, unit:'botol', kata:['brake fluid','minyak brake','minyak brek','dot 3','dot3','dot 4','dot4','brake oil']},
+  {id:'coolant', nama:'Radiator Coolant', km:80000, bulan:48, qty:4, unit:'L', kata:['coolant','radiator coolant','air coolant','long life coolant','anti freeze','antifreeze','air radiator','tukar coolant','coolant flush']},
+  {id:'brake_pad_front', nama:'Brake Pad Depan', km:40000, bulan:24, qty:1, unit:'set', kata:['brake pad','brek pad','pad brake','pad brek','brake pad front','front brake pad','disc pad','brake pad set','pad depan','brake lining','04465-bz250','04465 bz250']},
+  {id:'brake_rear', nama:'Brake Shoe Belakang (check)', km:40000, bulan:24, qty:1, unit:'set', kata:['brake shoe','brek shoe','shoe brake','brake drum','drum brake','lining belakang','shoe belakang']},
+  {id:'alignment', nama:'Alignment + Balancing + Rotate', km:20000, bulan:12, qty:1, unit:'set', kata:['alignment','balancing','wheel alignment','wheel balancing','rotate tyre','tyre rotation','rotate tayar','allignment','aligment','balancing tayar','alignment tayar']},
+  {id:'fanbelt', nama:'Fan Belt', km:80000, bulan:48, qty:1, unit:'pcs', kata:['fan belt','fanbelt','drive belt','v-belt','vbelt','belting','tali kipas','serpentine belt','belt set']},
+  {id:'battery', nama:'Bateri', km:0, bulan:24, qty:1, unit:'biji', kata:['battery','bateri','car battery','bateri kereta','amaron','century battery','yokohama battery']},
+  {id:'lower_arm', nama:'Front Lower Arm', km:100000, bulan:60, qty:2, unit:'pcs', kata:['lower arm','front lower arm','arm bawah','control arm','lower arm bush']},
+  {id:'absorber', nama:'Absorber (check)', km:80000, bulan:60, qty:2, unit:'pcs', kata:['absorber','shock absorber','absorber mounting','mounting absorber','kyb','suspension']},
+  {id:'tyre', nama:'Tayar', km:60000, bulan:48, qty:2, unit:'biji', kata:['tyre','tayar','tire','215/60r17','215/65r16','185/55r15','175/65r14','195/60r16','205/60r17','michelin','bridgestone','continental','toyo','yokohama tyre','goodyear','hankook']},
+  {id:'inspection', nama:'Inspection / Checking', km:0, bulan:0, qty:1, unit:'set', kata:['inspection','free inspection','1st service','first service','full inspection','check angin','checking','pemeriksaan','multi point check','health check','free service inspection','flrs07','flrso7','flrs 07','full inspection jln jauh','check angin tayr','check air tangki','ist service','1st serv','free inspection at']},
+  {id:'aircond', nama:'Aircond', km:0, bulan:0, qty:1, unit:'pcs', kata:['blower motor','blower','motor blower','compressor','aircond compressor','condenser','cooling coil','evaporator','expansion valve','aircond gas','gas aircond','refrigerant','r134a','aircond service','servis aircond','blower resistor','resistor blower','magnetic clutch','aircond hose']},
+  {id:'labor', nama:'Labor', km:0, bulan:0, qty:1, unit:'set', kata:['labour','labor','upah']},
+  {id:'lain', nama:'Lain-lain', km:0, bulan:0, qty:1, unit:'pcs', kata:['throttle body cleaner','throttle cleaner','carb cleaner','carburator cleaner','brake cleaner','contact cleaner','degreaser','profile cover gasket','valve cover gasket','rocker cover gasket','cover gasket','head gasket','gasket set','oil seal','seal cover','drain plug gasket','drain plug washer','plug gasket engine oil','gasket rr axle','rr axle gasket','gasket rear axle','rear axle gasket','gasket rear differential','axle gasket']},
 ];
-const ABAIKAN = [
-  'magnet trap','windshield washer','windshield shampoo','battery terminal protector',
-  'terminal protector','injector cleaner','nanomist','k-fresh','engine flush',
-  'fuel system cleaner','aircond treatment','sanitizer','additional part listing',
-  'pro care','windscreen washer','washer fluid'
-];
-const ANGGARAN = {
-  engine_oil:160, oil_filter:25, spark_plug:320, atf:220, diff:120, air_filter:60,
-  cabin_filter:60, brake_fluid:80, coolant:150, brake_pad_front:250,
-  brake_rear:200, alignment:80, fanbelt:120, battery:280, lower_arm:600,
-  absorber:800, tyre:1200
-};
-const PRIORITY = {
-  engine_oil:1, oil_filter:1.5, spark_plug:2, brake_pad_front:3, brake_rear:4, brake_fluid:5,
-  atf:6, diff:7, tyre:8, air_filter:9, coolant:10, fanbelt:11, battery:12,
-  lower_arm:13, absorber:14, cabin_filter:15, alignment:16
-};
-let selectedCar = CARS[0];
-let currentCar = null;
-let savedCars = [];
-let records = [];
-let learned = [];
-let editingIndex = null;
-let openVisits = new Set();
-let user = null;
-let nextList = [];
-
-const $ = id => document.getElementById(id);
-const itemName = id => ITEMS.find(i=>i.id==id)?.nama || id;
-const itemDef = id => ITEMS.find(i=>i.id==id) || {};
-const fmtKm = n => Number(n).toLocaleString('en-MY')+' km';
-const fmtRM = n => 'RM'+Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
-const fmtDate = d => { if(!d) return '-'; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; };
-const carLabel = () => `${selectedCar.model} ${$('varian').value} ${$('tahun').value}${$('noPlate').value.trim()?' • '+$('noPlate').value.trim().toUpperCase():''}`;
-const unitOptions = sel => UNITS.map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
-function setStatus(msg){ $('status').textContent = msg||''; }
-function toggleVisit(key){
-  if(openVisits.has(key)) openVisits.delete(key); else openVisits.add(key);
-  renderRecords();
-}
+const ABAIKAN = ['magnet trap','windshield washer','windshield shampoo','battery terminal protector','terminal protector','injector cleaner','nanomist','k-fresh','engine flush','fuel system cleaner','aircond treatment','sanitizer','additional part listing','pro care','windscreen washer','washer fluid'];
+const ANGGARAN = {engine_oil:160,oil_filter:25,spark_plug:320,atf:220,diff:120,air_filter:60,cabin_filter:60,brake_fluid:80,coolant:150,brake_pad_front:250,brake_rear:200,alignment:80,fanbelt:120,battery:280,lower_arm:600,absorber:800,tyre:1200};
+const PRIORITY = {engine_oil:1,oil_filter:1.5,spark_plug:2,brake_pad_front:3,brake_rear:4,brake_fluid:5,atf:6,diff:7,tyre:8,air_filter:9,coolant:10,fanbelt:11,battery:12,lower_arm:13,absorber:14,cabin_filter:15,alignment:16};
+let selectedCar=CARS[0],currentCar=null,savedCars=[],records=[],learned=[],editingIndex=null,openVisits=new Set(),user=null,nextList=[];
+const $=id=>document.getElementById(id);
+const itemName=id=>ITEMS.find(i=>i.id==id)?.nama||id;
+const itemDef=id=>ITEMS.find(i=>i.id==id)||{};
+const fmtKm=n=>Number(n).toLocaleString('en-MY')+' km';
+const fmtRM=n=>'RM'+Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtDate=d=>{if(!d)return '-';const[y,m,dd]=d.split('-');return dd+'/'+m+'/'+y;};
+const carLabel=()=>`${selectedCar.model} ${$('varian').value} ${$('tahun').value}${$('noPlate').value.trim()?' • '+$('noPlate').value.trim().toUpperCase():''}`;
+const unitOptions=sel=>UNITS.map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
+function setStatus(msg){$('status').textContent=msg||'';}
+function toggleVisit(key){if(openVisits.has(key))openVisits.delete(key);else openVisits.add(key);renderRecords();}
 function anggaranKos(it){
-  const terakhir=records.filter(r=>r.item==it.id && Number(r.kos)>0)
-    .sort((a,b)=>b.km-a.km)[0];
+  const terakhir=records.filter(r=>r.item==it.id&&Number(r.kos)>0).sort((a,b)=>b.km-a.km)[0];
   const kasar=ANGGARAN[it.id]||0;
-  if(terakhir && Number(terakhir.kos)>=kasar)
-    return {kos:Number(terakhir.kos), sumber:'kos terakhir '+fmtDate(terakhir.tarikh)};
-  return {kos:kasar, sumber:'anggaran kasar'};
+  if(terakhir&&Number(terakhir.kos)>=kasar)return{kos:Number(terakhir.kos),sumber:'kos terakhir '+fmtDate(terakhir.tarikh)};
+  return{kos:kasar,sumber:'anggaran kasar'};
 }
 function teksNextService(){
   const currentKm=Number($('currentKm').value)||0;
   let total=0,totalTanpaTayar=0;
   const baris=nextList.map(({it,s},i)=>{
-    const a=anggaranKos(it);
-    const tiada=!s.last;
-    if(!tiada){ total+=a.kos; if(it.id!='tyre') totalTanpaTayar+=a.kos; }
-    const qty=s.last?.qty||it.qty, unit=s.last?.unit||it.unit;
-    return `${i+1}. ${it.nama} (${qty} ${unit}) - ${tiada?'Check dulu':fmtRM(a.kos)}`
-      +`\n   ${tiada?'Tiada rekod':s.label+' • Terakhir '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}`;
+    const a=anggaranKos(it),tiada=!s.last;
+    if(!tiada){total+=a.kos;if(it.id!='tyre')totalTanpaTayar+=a.kos;}
+    const qty=s.last?.qty||it.qty,unit=s.last?.unit||it.unit;
+    return `${i+1}. ${it.nama} (${qty} ${unit}) - ${tiada?'Check dulu':fmtRM(a.kos)}\n   ${tiada?'Tiada rekod':s.label+' • Terakhir '+fmtKm(s.last.km)+' • '+fmtDate(s.last.tarikh)}`;
   });
-  return `Servis Seterusnya - ${carLabel()}\nMileage: ${fmtKm(currentKm)}\n\n`
-        + baris.join('\n')
-        + `\n\nAnggaran total tanpa tayar: ${fmtRM(totalTanpaTayar)}`
-        + (total!=totalTanpaTayar?`\nSekali tayar: ${fmtRM(total)}`:'')
-        + `\nLabor belum masuk.`;
+  return `Servis Seterusnya - ${carLabel()}\nMileage: ${fmtKm(currentKm)}\n\n`+baris.join('\n')
+    +`\n\nAnggaran total tanpa tayar: ${fmtRM(totalTanpaTayar)}`
+    +(total!=totalTanpaTayar?`\nSekali tayar: ${fmtRM(total)}`:'')+`\nLabor belum masuk.`;
 }
-async function exportNextText(){
-  await navigator.clipboard.writeText(teksNextService());
-  setStatus('Teks servis seterusnya dah copy, boleh paste WhatsApp.');
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-function downloadNextText(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([teksNextService()],{type:'text/plain'}));
-  a.download='servis-seterusnya.txt'; a.click();
-}
+async function exportNextText(){await navigator.clipboard.writeText(teksNextService());setStatus('Teks servis seterusnya dah copy, boleh paste WhatsApp.');window.scrollTo({top:0,behavior:'smooth'});}
+function downloadNextText(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([teksNextService()],{type:'text/plain'}));a.download='servis-seterusnya.txt';a.click();}
 function exportNextImage(){
-  const teks=teksNextService().split('\n');
-  const lebar=900, tinggi=80+teks.length*34;
-  const c=document.createElement('canvas');
-  c.width=lebar; c.height=tinggi;
+  const teks=teksNextService().split('\n'),lebar=900,tinggi=80+teks.length*34;
+  const c=document.createElement('canvas');c.width=lebar;c.height=tinggi;
   const x=c.getContext('2d');
-  x.fillStyle='#0f1115'; x.fillRect(0,0,lebar,tinggi);
-  x.fillStyle='#C8102E'; x.fillRect(0,0,lebar,8);
+  x.fillStyle='#0f1115';x.fillRect(0,0,lebar,tinggi);
+  x.fillStyle='#C8102E';x.fillRect(0,0,lebar,8);
   teks.forEach((t,i)=>{
-    x.fillStyle = i==0 ? '#ffffff'
-      : (t.startsWith('Anggaran')||t.startsWith('Sekali')) ? '#FFA500'
-      : t.includes('Overdue') ? '#ff8fa3' : '#dddddd';
-    x.font = (i==0?'bold 30px':'24px')+' system-ui, Arial';
-    x.fillText(t.replace(/•/g,'-'), 36, 58+i*34);
+    x.fillStyle=i==0?'#ffffff':(t.startsWith('Anggaran')||t.startsWith('Sekali'))?'#FFA500':t.includes('Overdue')?'#ff8fa3':'#dddddd';
+    x.font=(i==0?'bold 30px':'24px')+' system-ui, Arial';
+    x.fillText(t.replace(/•/g,'-'),36,58+i*34);
   });
-  const a=document.createElement('a');
-  a.href=c.toDataURL('image/png');
-  a.download='servis-seterusnya.png'; a.click();
+  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='servis-seterusnya.png';a.click();
 }
 function renderKosSummary(){
   const currentKm=Number($('currentKm').value)||0;
   const total=records.reduce((s,r)=>s+(Number(r.kos)||0),0);
   const labor=records.filter(r=>r.item=='labor').reduce((s,r)=>s+(Number(r.kos)||0),0);
-  const part=total-labor;
-  const ikutKategori={};
+  const part=total-labor,ikutKategori={};
   records.forEach(r=>ikutKategori[r.item]=(ikutKategori[r.item]||0)+(Number(r.kos)||0));
   const top=Object.entries(ikutKategori).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  $('kosSummary').innerHTML=`
-    <p><span class="big">${fmtRM(total)}</span> total kos rekod</p>
+  $('kosSummary').innerHTML=`<p><span class="big">${fmtRM(total)}</span> total kos rekod</p>
     <p style="color:#aaa">Part ${fmtRM(part)} • Labor ${fmtRM(labor)} • ${records.length} rekod</p>
-    <p>Kos/km ikut mileage terkini (${fmtKm(currentKm)}):
-       <b>RM${currentKm?(total/currentKm).toFixed(2):'0.00'}/km</b></p>
+    <p>Kos/km ikut mileage terkini (${fmtKm(currentKm)}): <b>RM${currentKm?(total/currentKm).toFixed(2):'0.00'}/km</b></p>
     ${top.map(([id,k])=>`<div class="found"><div style="flex:1">${itemName(id)}</div><b>${fmtRM(k)}</b></div>`).join('')}`;
 }
 async function login(){
   const email=$('email').value.trim();
-  if(!email) return alert('Masuk email dulu');
+  if(!email)return alert('Masuk email dulu');
   $('loginStatus').textContent='Menghantar magic link...';
-  const {error}=await sb.auth.signInWithOtp({
-    email, options:{emailRedirectTo: location.href.split('#')[0]}
-  });
-  $('loginStatus').textContent = error ? 'Ralat: '+error.message
-    : 'Magic link dah hantar ke '+email+'. Tekan link dalam email tu.';
+  const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href.split('#')[0]}});
+  $('loginStatus').textContent=error?'Ralat: '+error.message:'Magic link dah hantar ke '+email+'. Tekan link dalam email tu.';
 }
-async function logout(){ await sb.auth.signOut(); location.reload(); }
-sb.auth.onAuthStateChange(async (_event, session)=>{
-  user = session?.user || null;
-  $('loginCard').classList.toggle('hidden', !!user);
-  $('app').classList.toggle('hidden', !user);
-  $('logoutBtn').classList.toggle('hidden', !user);
-  $('userInfo').textContent = user ? 'Login sebagai '+user.email : 'Belum login';
-  if(user) await loadAll();
+async function logout(){await sb.auth.signOut();location.reload();}
+sb.auth.onAuthStateChange(async(_event,session)=>{
+  user=session?.user||null;
+  $('loginCard').classList.toggle('hidden',!!user);
+  $('app').classList.toggle('hidden',!user);
+  $('logoutBtn').classList.toggle('hidden',!user);
+  $('userInfo').textContent=user?'Login sebagai '+user.email:'Belum login';
+  if(user)await loadAll();
 });
 async function loadAll(){
   setStatus('Memuatkan data...');
-  const {data:cars, error:e1}=await sb.from('cars').select('*').order('created_at');
-  if(e1){ setStatus('Ralat load kereta: '+e1.message); return; }
+  const{data:cars,error:e1}=await sb.from('cars').select('*').order('created_at');
+  if(e1){setStatus('Ralat load kereta: '+e1.message);return;}
   savedCars=cars||[];
-  const {data:learn, error:e2}=await sb.from('learned_items').select('*');
-  if(!e2) learned=learn||[];
-  renderSavedCars(); renderItemList();
-  if(savedCars.length) await pilihKereta(savedCars[0].id);
+  const{data:learn,error:e2}=await sb.from('learned_items').select('*');
+  if(!e2)learned=learn||[];
+  renderSavedCars();renderItemList();
+  if(savedCars.length)await pilihKereta(savedCars[0].id);
   setStatus('');
 }
 function renderSavedCars(){
-  $('savedCars').innerHTML = savedCars.length
-    ? '<label>Kereta tersimpan</label><div style="margin-bottom:12px">'
-            + savedCars.map(c=>`<span class="place" onclick="pilihKereta('${c.id}')">${c.model} ${c.varian||''} • ${c.no_plate}</span>`).join('')
-            + '</div>'
-    : '';
+  $('savedCars').innerHTML=savedCars.length
+    ?'<label>Kereta tersimpan</label><div style="margin-bottom:12px">'
+      +savedCars.map(c=>`<span class="place" onclick="pilihKereta('${c.id}')">${c.model} ${c.varian||''} • ${c.no_plate}</span>`).join('')+'</div>':'';
 }
 async function pilihKereta(id){
-  const c=savedCars.find(x=>x.id==id);
-  if(!c) return;
-  currentCar=c;
-  selectedCar=CARS.find(x=>x.model==c.model)||CARS[0];
+  const c=savedCars.find(x=>x.id==id);if(!c)return;
+  currentCar=c;selectedCar=CARS.find(x=>x.model==c.model)||CARS[0];
   renderModels();
   $('varian').value=c.varian||$('varian').value;
   $('tahun').value=c.tahun||$('tahun').value;
   $('noPlate').value=c.no_plate||'';
   $('currentKm').value=c.mileage_sekarang||'';
-  platePreviewUpdate();
-  await loadRecords();
+  platePreviewUpdate();await loadRecords();
 }
 async function ensureCar(){
   formatPlate();
-  const plate=$('noPlate').value.trim();
-  if(!plate) return null;
-  const payload={model:selectedCar.model, varian:$('varian').value,
-    tahun:$('tahun').value, no_plate:plate,
-    mileage_sekarang:Number($('currentKm').value)||0};
-  const {data,error}=await sb.from('cars')
-    .upsert(payload,{onConflict:'user_id,no_plate'}).select().single();
-  if(error){ setStatus('Ralat simpan kereta: '+error.message); return null; }
+  const plate=$('noPlate').value.trim();if(!plate)return null;
+  const payload={model:selectedCar.model,varian:$('varian').value,tahun:$('tahun').value,no_plate:plate,mileage_sekarang:Number($('currentKm').value)||0};
+  const{data,error}=await sb.from('cars').upsert(payload,{onConflict:'user_id,no_plate'}).select().single();
+  if(error){setStatus('Ralat simpan kereta: '+error.message);return null;}
   currentCar=data;
-  if(!savedCars.some(c=>c.id==data.id)) savedCars.push(data);
-  renderSavedCars();
-  return data;
+  if(!savedCars.some(c=>c.id==data.id))savedCars.push(data);
+  renderSavedCars();return data;
 }
 async function loadRecords(){
-  if(!currentCar){ records=[]; renderRecords(); return; }
-  const {data,error}=await sb.from('service_records').select('*')
-    .eq('car_id',currentCar.id).order('km',{ascending:false});
-  if(error){ setStatus('Ralat load rekod: '+error.message); return; }
-  records=(data||[]).map(r=>({id:r.id,item:r.item,namaAsal:r.nama_asal,km:r.km,
-    tarikh:r.tarikh,qty:Number(r.qty),unit:r.unit,kos:r.kos,tempat:r.tempat,nota:r.nota}));
+  if(!currentCar){records=[];renderRecords();return;}
+  const{data,error}=await sb.from('service_records').select('*').eq('car_id',currentCar.id).order('km',{ascending:false});
+  if(error){setStatus('Ralat load rekod: '+error.message);return;}
+  records=(data||[]).map(r=>({id:r.id,item:r.item,namaAsal:r.nama_asal,km:r.km,tarikh:r.tarikh,qty:Number(r.qty),unit:r.unit,kos:r.kos,tempat:r.tempat,nota:r.nota}));
   renderRecords();
 }
 async function insertRecords(list){
-  if(!currentCar) await ensureCar();
-  if(!currentCar) return;
-  const rows=list.map(r=>({car_id:currentCar.id,item:r.item,nama_asal:r.namaAsal,
-    km:r.km,tarikh:r.tarikh,qty:r.qty,unit:r.unit,
-    kos:r.kos===''||r.kos==null?null:Number(r.kos),tempat:r.tempat||null,nota:r.nota||null}));
-  const {error}=await sb.from('service_records').insert(rows);
-  if(error){ setStatus('Ralat simpan rekod: '+error.message); return; }
-  for(const r of list) await learnItem(r.namaAsal,r.item,r.qty,r.unit);
-  await loadRecords();
-  setStatus('Rekod dah simpan online.');
+  if(!currentCar)await ensureCar();
+  if(!currentCar)return;
+  const rows=list.map(r=>({car_id:currentCar.id,item:r.item,nama_asal:r.namaAsal,km:r.km,tarikh:r.tarikh,qty:r.qty,unit:r.unit,kos:r.kos===''||r.kos==null?null:Number(r.kos),tempat:r.tempat||null,nota:r.nota||null}));
+  const{error}=await sb.from('service_records').insert(rows);
+  if(error){setStatus('Ralat simpan rekod: '+error.message);return;}
+  for(const r of list)await learnItem(r.namaAsal,r.item,r.qty,r.unit);
+  await loadRecords();setStatus('Rekod dah simpan online.');
 }
 async function learnItem(nama,item,qty,unit){
-  nama=(nama||'').trim();
-  if(!nama) return;
+  nama=(nama||'').trim();if(!nama)return;
   const sedia=learned.find(l=>normalize(l.nama)==normalize(nama));
-  if(sedia){ sedia.item=item; sedia.qty=qty; sedia.unit=unit; }
+  if(sedia){sedia.item=item;sedia.qty=qty;sedia.unit=unit;}
   else learned.push({nama,item,qty,unit});
   renderItemList();
   await sb.from('learned_items').upsert({nama,item,qty,unit},{onConflict:'user_id,nama'});
 }
 function renderItemList(){
-  const semua=[...ITEMS.flatMap(i=>i.kata), ...learned.map(l=>l.nama)];
+  const semua=[...ITEMS.flatMap(i=>i.kata),...learned.map(l=>l.nama)];
   $('itemList').innerHTML=[...new Set(semua)].map(k=>`<option value="${k}">`).join('');
 }
 let mileageTimer=null;
 function saveMileage(){
   clearTimeout(mileageTimer);
-  mileageTimer=setTimeout(async ()=>{
-    if(!currentCar) return;
-    await sb.from('cars').update({mileage_sekarang:Number($('currentKm').value)||0})
-      .eq('id',currentCar.id);
+  mileageTimer=setTimeout(async()=>{
+    if(!currentCar)return;
+    await sb.from('cars').update({mileage_sekarang:Number($('currentKm').value)||0}).eq('id',currentCar.id);
   },800);
 }
 function platePreviewUpdate(){
   const v=$('noPlate').value.trim().toUpperCase();
-  $('platePreview').textContent = v
-    ? `${selectedCar.model} ${$('varian').value} ${$('tahun').value} • ${v}`
-    : 'Taip no plate kereta';
+  $('platePreview').textContent=v?`${selectedCar.model} ${$('varian').value} ${$('tahun').value} • ${v}`:'Taip no plate kereta';
 }
 function formatPlate(){
   const input=$('noPlate');
   let v=input.value.toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim();
   const rapat=v.replace(/ /g,'').match(/^([A-Z]{1,3})(\d{1,4})([A-Z]?)$/);
-  if(rapat) v=rapat[1]+' '+rapat[2]+rapat[3];
-  input.value=v;
-  platePreviewUpdate();
+  if(rapat)v=rapat[1]+' '+rapat[2]+rapat[3];
+  input.value=v;platePreviewUpdate();
 }
-function normalize(s){
-  return (s||'').toLowerCase()
-    .replace(/brek/g,'brake').replace(/ekon/g,'aircond')
-    .replace(/[^a-z0-9\/\- ]/g,' ').replace(/\s+/g,' ').trim();
-}
+function normalize(s){return(s||'').toLowerCase().replace(/brek/g,'brake').replace(/ekon/g,'aircond').replace(/[^a-z0-9\/\- ]/g,' ').replace(/\s+/g,' ').trim();}
 function levenshtein(a,b){
   const m=a.length,n=b.length;
-  if(!m) return n; if(!n) return m;
+  if(!m)return n;if(!n)return m;
   let prev=Array.from({length:n+1},(_,i)=>i);
   for(let i=1;i<=m;i++){
     let cur=[i];
-    for(let j=1;j<=n;j++)
-      cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]==b[j-1]?0:1));
+    for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]==b[j-1]?0:1));
     prev=cur;
   }
   return prev[n];
 }
-function detectItem(text, strict=false){
+function detectItem(text,strict=false){
   const t=normalize(text);
-  if(t.length<2) return null;
-  if(ABAIKAN.some(k=>t.includes(normalize(k)))) return null;
+  if(t.length<2)return null;
+  if(ABAIKAN.some(k=>t.includes(normalize(k))))return null;
   const pernah=learned.find(l=>normalize(l.nama)==t);
-  if(pernah && !(pernah.item=='lain' && ITEMS.some(it=>it.id!='lain' && it.kata.some(k=>t.includes(normalize(k))))))
-    return {item:pernah.item, score:100, matched:pernah.nama, confidence:'Pernah masuk', learned:pernah};
+  if(pernah&&!(pernah.item=='lain'&&ITEMS.some(it=>it.id!='lain'&&it.kata.some(k=>t.includes(normalize(k))))))
+    return{item:pernah.item,score:100,matched:pernah.nama,confidence:'Pernah masuk',learned:pernah};
   let best=null;
   ITEMS.forEach(it=>{
-    if(it.id=='diff' && !selectedCar.diff) return;
+    if(it.id=='diff'&&!selectedCar.diff)return;
     it.kata.forEach(k=>{
-      const kk=normalize(k);
-      let score=0;
-      if(t===kk) score=100;
-      else if(t.includes(kk)) score=80 + Math.min(kk.length,15);
-      else if(kk.includes(t) && t.length>=3) score=60 + t.length;
-      else if(!strict) {
+      const kk=normalize(k);let score=0;
+      if(t===kk)score=100;
+      else if(t.includes(kk))score=80+Math.min(kk.length,15);
+      else if(kk.includes(t)&&t.length>=3)score=60+t.length;
+      else if(!strict){
         const umum=['gasket','filter','cover','oil','plug','motor','set','original','genuine'];
         t.split(' ').forEach(w=>{
-          if(umum.includes(w)) return;
+          if(umum.includes(w))return;
           kk.split(' ').forEach(kw=>{
-            if(umum.includes(kw)) return;
-            if(w.length>=4 && kw.length>=4){
+            if(umum.includes(kw))return;
+            if(w.length>=4&&kw.length>=4){
               const d=levenshtein(w,kw);
-              if(d<=1) score=Math.max(score,55);
-              else if(d<=2 && w.length>=6) score=Math.max(score,45);
+              if(d<=1)score=Math.max(score,55);
+              else if(d<=2&&w.length>=6)score=Math.max(score,45);
             }
           });
         });
       }
-      if(score && (!best || score>best.score)) best={item:it.id, score, matched:k};
+      if(score&&(!best||score>best.score))best={item:it.id,score,matched:k};
     });
   });
-  if(!best || best.score<(strict?60:45)) return null;
-  best.confidence = best.score>=80 ? 'Tepat' : best.score>=60 ? 'Hampir pasti' : 'Agak-agak';
+  if(!best||best.score<(strict?60:45))return null;
+  best.confidence=best.score>=80?'Tepat':best.score>=60?'Hampir pasti':'Agak-agak';
   return best;
 }
 function detectTop3(text){
-  const t=normalize(text); const scores={};
-  if(ABAIKAN.some(k=>t.includes(normalize(k)))) return [];
+  const t=normalize(text),scores={};
+  if(ABAIKAN.some(k=>t.includes(normalize(k))))return[];
   ITEMS.forEach(it=>{
-    if(it.id=='diff' && !selectedCar.diff) return;
+    if(it.id=='diff'&&!selectedCar.diff)return;
     it.kata.forEach(k=>{
-      const kk=normalize(k); let score=0;
-      if(t===kk) score=100;
-      else if(t.includes(kk)) score=80+Math.min(kk.length,15);
-      else if(kk.includes(t)&&t.length>=3) score=60+t.length;
-      if(score) scores[it.id]=Math.max(scores[it.id]||0,score);
+      const kk=normalize(k);let score=0;
+      if(t===kk)score=100;
+      else if(t.includes(kk))score=80+Math.min(kk.length,15);
+      else if(kk.includes(t)&&t.length>=3)score=60+t.length;
+      if(score)scores[it.id]=Math.max(scores[it.id]||0,score);
     });
   });
   return Object.entries(scores).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([item,score])=>({item,score}));
 }
 function renderModels(){
-  $('models').innerHTML = CARS.map((c,i)=>
-    `<div class="model ${c==selectedCar?'selected':''}" onclick="selectCar(${i})">${c.model}</div>`).join('');
-  $('varian').innerHTML = selectedCar.varian.map(v=>`<option>${v}</option>`).join('');
-  $('tahun').innerHTML = Array.from({length:12},(_,i)=>2026-i).map(y=>`<option>${y}</option>`).join('');
-  $('carInfo').textContent = `Enjin ${selectedCar.enjin} • Gearbox ${selectedCar.gearbox} • Tayar ${selectedCar.tayar}${selectedCar.diff?' • Ada rear differential':''}`;
-  renderItemList();
-  platePreviewUpdate();
+  $('models').innerHTML=CARS.map((c,i)=>`<div class="model ${c==selectedCar?'selected':''}" onclick="selectCar(${i})">${c.model}</div>`).join('');
+  $('varian').innerHTML=selectedCar.varian.map(v=>`<option>${v}</option>`).join('');
+  $('tahun').innerHTML=Array.from({length:12},(_,i)=>2026-i).map(y=>`<option>${y}</option>`).join('');
+  $('carInfo').textContent=`Enjin ${selectedCar.enjin} • Gearbox ${selectedCar.gearbox} • Tayar ${selectedCar.tayar}${selectedCar.diff?' • Ada rear differential':''}`;
+  renderItemList();platePreviewUpdate();
 }
-function selectCar(i){ selectedCar=CARS[i]; currentCar=null; records=[]; renderModels(); renderRecords(); }
+function selectCar(i){selectedCar=CARS[i];currentCar=null;records=[];renderModels();renderRecords();}
 async function goStep(n){
   if(n==2){
     formatPlate();
-    if(!$('noPlate').value.trim()){ alert('Masuk no plate dulu'); $('noPlate').focus(); return; }
+    if(!$('noPlate').value.trim()){alert('Masuk no plate dulu');$('noPlate').focus();return;}
     setStatus('Menyimpan kereta...');
     const sedia=savedCars.find(c=>normalize(c.no_plate)==normalize($('noPlate').value));
-    if(sedia && (!currentCar || currentCar.id!=sedia.id)) await pilihKereta(sedia.id);
-    await ensureCar();
-    await loadRecords();
-    setStatus('');
+    if(sedia&&(!currentCar||currentCar.id!=sedia.id))await pilihKereta(sedia.id);
+    await ensureCar();await loadRecords();setStatus('');
   }
   [1,2,3].forEach(i=>{
-    $('step'+i).classList.toggle('hidden', i!=n);
-    $('dot'+i).className = 'stepdot' + (i==n?' active': i<n?' done':'');
+    $('step'+i).classList.toggle('hidden',i!=n);
+    $('dot'+i).className='stepdot'+(i==n?' active':i<n?' done':'');
   });
-  if(n==2) $('step2Title').textContent = 'History servis — ' + carLabel();
-  if(n==3){
-    $('resultTitle').textContent = carLabel() + ' — mileage sekarang';
-    renderResult();
-  }
+  if(n==2)$('step2Title').textContent='History servis — '+carLabel();
+  if(n==3){$('resultTitle').textContent=carLabel()+' — mileage sekarang';renderResult();}
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function itemOptions(sel='lain'){
-  return ITEMS.filter(i=>i.id!='diff' || selectedCar.diff)
+  return ITEMS.filter(i=>i.id!='diff'||selectedCar.diff)
     .map(i=>`<option value="${i.id}" ${i.id==sel?'selected':''}>${i.nama}</option>`).join('');
 }
-function addManualRow(nama='', kos='', qty=1, unit='pcs'){
+function addManualRow(nama='',kos='',qty=1,unit='pcs'){
   const div=document.createElement('div');
   div.className='entry manual-entry';
   div.innerHTML=`
@@ -628,34 +490,30 @@ function addManualRow(nama='', kos='', qty=1, unit='pcs'){
       <button class="secondary small" onclick="this.closest('.manual-entry').remove()">✕</button>
     </div>`;
   $('manualRows').appendChild(div);
-  if(nama) onNamaInput(div.querySelector('.m-nama'));
+  if(nama)onNamaInput(div.querySelector('.m-nama'));
 }
-function setQty(entry, itemId){
+function setQty(entry,itemId){
   const def=itemDef(itemId);
-  if(def.qty) entry.querySelector('.m-qty').value=def.qty;
-  if(def.unit) entry.querySelector('.m-unit').value=def.unit;
+  if(def.qty)entry.querySelector('.m-qty').value=def.qty;
+  if(def.unit)entry.querySelector('.m-unit').value=def.unit;
 }
-function onKategoriChange(select){ setQty(select.closest('.manual-entry'), select.value); }
+function onKategoriChange(select){setQty(select.closest('.manual-entry'),select.value);}
 function onNamaInput(input){
-  const entry=input.closest('.manual-entry');
-  const box=entry.querySelector('.detect');
-  const select=entry.querySelector('.m-item');
-  const text=input.value.trim();
-  if(!text){ box.textContent='Taip nama item, kategori dan quantity detect sendiri.'; return; }
+  const entry=input.closest('.manual-entry'),box=entry.querySelector('.detect'),
+        select=entry.querySelector('.m-item'),text=input.value.trim();
+  if(!text){box.textContent='Taip nama item, kategori dan quantity detect sendiri.';return;}
   if(ABAIKAN.some(k=>normalize(text).includes(normalize(k)))){
-    select.value='lain'; setQty(entry,'lain');
+    select.value='lain';setQty(entry,'lain');
     box.innerHTML='Ni add-on servis centre, bukan servis sebenar. Masuk <b>Lain-lain</b>.';
     return;
   }
-  const top=detectTop3(text);
-  const best=detectItem(text);
+  const top=detectTop3(text),best=detectItem(text);
   if(!best){
     select.value='lain';
     box.innerHTML='Tak jumpa kategori sesuai, masuk <b>Lain-lain</b>. Boleh pilih manual kat bawah.';
     return;
   }
-  select.value=best.item;
-  setQty(entry, best.item);
+  select.value=best.item;setQty(entry,best.item);
   if(best.learned){
     entry.querySelector('.m-qty').value=best.learned.qty||1;
     entry.querySelector('.m-unit').value=best.learned.unit||'pcs';
@@ -665,46 +523,39 @@ function onNamaInput(input){
   box.innerHTML=`Detect: <b>${itemName(best.item)}</b> <span class="conf">(${best.confidence}, dari "${best.matched}")</span>${chips?' &nbsp;Atau: '+chips:''}`;
 }
 function bacaBaris(row){
-  return {item:row.querySelector('.m-item').value,
+  return{item:row.querySelector('.m-item').value,
     namaAsal:row.querySelector('.m-nama').value.trim(),
-    km:Number($('mSharedKm').value),
-    tarikh:$('mSharedTarikh').value,
+    km:Number($('mSharedKm').value),tarikh:$('mSharedTarikh').value,
     qty:Number(row.querySelector('.m-qty').value)||1,
     unit:row.querySelector('.m-unit').value,
     kos:row.querySelector('.m-kos').value,
-    tempat:$('mSharedTempat').value.trim(), nota:'Manual'};
+    tempat:$('mSharedTempat').value.trim(),nota:'Manual'};
 }
 async function collectManual(){
-  if(editingIndex!==null) return;
-  const rows=[...document.querySelectorAll('.manual-entry')]
-    .filter(row=>row.querySelector('.m-nama').value.trim());
-  if(!rows.length) return;
-  if(!$('mSharedKm').value || !$('mSharedTarikh').value){
-    alert('Masuk mileage dan tarikh visit dulu'); return;
-  }
-  const list=rows.map(bacaBaris).filter(r=>r.km && r.tarikh && r.namaAsal);
-  if(!list.length) return;
+  if(editingIndex!==null)return;
+  const rows=[...document.querySelectorAll('.manual-entry')].filter(row=>row.querySelector('.m-nama').value.trim());
+  if(!rows.length)return;
+  if(!$('mSharedKm').value||!$('mSharedTarikh').value){alert('Masuk mileage dan tarikh visit dulu');return;}
+  const list=rows.map(bacaBaris).filter(r=>r.km&&r.tarikh&&r.namaAsal);
+  if(!list.length)return;
   await insertRecords(list);
-  $('manualRows').innerHTML=''; addManualRow();
+  $('manualRows').innerHTML='';addManualRow();
 }
 async function saveManual(){
-  if(editingIndex!==null){ await saveEdit(); return; }
+  if(editingIndex!==null){await saveEdit();return;}
   const sebelum=records.length;
   await collectManual();
   if(records.length>sebelum){
     setStatus('Data dah save. Boleh masuk visit lain atau tekan Seterusnya.');
-    $('mSharedKm').value=''; $('mSharedTarikh').value='';
+    $('mSharedKm').value='';$('mSharedTarikh').value='';
     window.scrollTo({top:0,behavior:'smooth'});
   }
 }
 function editRecord(idx){
-  const r=records[idx];
-  editingIndex=idx;
+  const r=records[idx];editingIndex=idx;
   $('manualRows').innerHTML='';
-  $('mSharedKm').value=r.km;
-  $('mSharedTarikh').value=r.tarikh;
-  $('mSharedTempat').value=r.tempat||'';
-  addManualRow(r.namaAsal||itemName(r.item), r.kos||'', r.qty||1, r.unit||'pcs');
+  $('mSharedKm').value=r.km;$('mSharedTarikh').value=r.tarikh;$('mSharedTempat').value=r.tempat||'';
+  addManualRow(r.namaAsal||itemName(r.item),r.kos||'',r.qty||1,r.unit||'pcs');
   document.querySelector('.manual-entry .m-item').value=r.item;
   $('editBanner').classList.remove('hidden');
   $('editBanner').innerHTML=`✏️ Tengah edit: <b>${itemName(r.item)}</b>
@@ -713,103 +564,92 @@ function editRecord(idx){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 async function saveEdit(){
-  const r=bacaBaris(document.querySelector('.manual-entry'));
-  const id=records[editingIndex].id;
-  const {error}=await sb.from('service_records').update({
+  const r=bacaBaris(document.querySelector('.manual-entry')),id=records[editingIndex].id;
+  const{error}=await sb.from('service_records').update({
     item:r.item,nama_asal:r.namaAsal,km:r.km,tarikh:r.tarikh,qty:r.qty,unit:r.unit,
     kos:r.kos===''?null:Number(r.kos),tempat:r.tempat||null}).eq('id',id);
-  if(error){ setStatus('Ralat edit: '+error.message); return; }
+  if(error){setStatus('Ralat edit: '+error.message);return;}
   await learnItem(r.namaAsal,r.item,r.qty,r.unit);
-  cancelEdit();
-  await loadRecords();
-  setStatus('Edit dah simpan.');
+  cancelEdit();await loadRecords();setStatus('Edit dah simpan.');
 }
 function cancelEdit(){
-  editingIndex=null;
-  $('editBanner').classList.add('hidden');
-  $('manualRows').innerHTML=''; addManualRow();
+  editingIndex=null;$('editBanner').classList.add('hidden');
+  $('manualRows').innerHTML='';addManualRow();
 }
 async function deleteRecord(idx){
-  if(!confirm('Padam rekod ni?')) return;
-  const {error}=await sb.from('service_records').delete().eq('id',records[idx].id);
-  if(error){ setStatus('Ralat padam: '+error.message); return; }
+  if(!confirm('Padam rekod ni?'))return;
+  const{error}=await sb.from('service_records').delete().eq('id',records[idx].id);
+  if(error){setStatus('Ralat padam: '+error.message);return;}
   await loadRecords();
 }
 function renderPlaces(){
   const places=[...new Set(records.map(r=>r.tempat).filter(Boolean))];
-  $('tempatList').innerHTML = places.map(p=>`<option value="${p}">`).join('');
-  $('placeList').innerHTML = places.length
-    ? places.map(p=>{
+  $('tempatList').innerHTML=places.map(p=>`<option value="${p}">`).join('');
+  $('placeList').innerHTML=places.length
+    ?places.map(p=>{
         const count=records.filter(r=>r.tempat==p).length;
         const total=records.filter(r=>r.tempat==p).reduce((s,r)=>s+(Number(r.kos)||0),0);
         return `<span class="place" onclick="document.getElementById('filterTempat').value='${p.replace(/'/g,"\\'")}';renderRecords()">📍 ${p} • ${count} rekod${total?' • '+fmtRM(total):''}</span>`;
       }).join('')
-    : '<span style="color:#aaa;font-size:13px">Belum ada tempat direkod.</span>';
+    :'<span style="color:#aaa;font-size:13px">Belum ada tempat direkod.</span>';
 }
 function isiFilter(){
-  const itemSedia=$('filterItem').value, tempatSedia=$('filterTempat').value;
-  $('filterItem').innerHTML='<option value="">Semua item</option>'
-        + ITEMS.map(i=>`<option value="${i.id}">${i.nama}</option>`).join('');
+  const itemSedia=$('filterItem').value,tempatSedia=$('filterTempat').value;
+  $('filterItem').innerHTML='<option value="">Semua item</option>'+ITEMS.map(i=>`<option value="${i.id}">${i.nama}</option>`).join('');
   $('filterItem').value=itemSedia;
   const places=[...new Set(records.map(r=>r.tempat).filter(Boolean))];
-  $('filterTempat').innerHTML='<option value="">Semua tempat servis</option>'
-        + places.map(p=>`<option>${p}</option>`).join('');
+  $('filterTempat').innerHTML='<option value="">Semua tempat servis</option>'+places.map(p=>`<option>${p}</option>`).join('');
   $('filterTempat').value=tempatSedia;
 }
 function resetFilter(){
-  $('filterItem').value=''; $('filterTempat').value=''; $('search').value='';
-  $('filterDari').value=''; $('filterHingga').value='';
-  renderRecords();
+  $('filterItem').value='';$('filterTempat').value='';$('search').value='';
+  $('filterDari').value='';$('filterHingga').value='';renderRecords();
 }
 function renderRecords(){
-  renderPlaces();
-  isiFilter();
-  $('recordCount').textContent = records.length;
+  renderPlaces();isiFilter();
+  $('recordCount').textContent=records.length;
   const q=($('search').value||'').toLowerCase();
-  const fItem=$('filterItem').value, fTempat=$('filterTempat').value;
-  const fDari=$('filterDari').value, fHingga=$('filterHingga').value;
-  const sorted=[...records].sort((a,b)=>b.km-a.km || (b.tarikh||'').localeCompare(a.tarikh||''))
-    .filter(r=>(!fItem || r.item==fItem)
-      && (!fTempat || r.tempat==fTempat)
-      && (!fDari || r.tarikh>=fDari)
-      && (!fHingga || r.tarikh<=fHingga)
-      && (itemName(r.item).toLowerCase().includes(q)
-        || (r.namaAsal||'').toLowerCase().includes(q)
-        || (r.tempat||'').toLowerCase().includes(q)));
+  const fItem=$('filterItem').value,fTempat=$('filterTempat').value;
+  const fDari=$('filterDari').value,fHingga=$('filterHingga').value;
+  const sorted=[...records].sort((a,b)=>b.km-a.km||(b.tarikh||'').localeCompare(a.tarikh||''))
+    .filter(r=>(!fItem||r.item==fItem)&&(!fTempat||r.tempat==fTempat)
+      &&(!fDari||r.tarikh>=fDari)&&(!fHingga||r.tarikh<=fHingga)
+      &&(itemName(r.item).toLowerCase().includes(q)
+        ||(r.namaAsal||'').toLowerCase().includes(q)
+        ||(r.tempat||'').toLowerCase().includes(q)));
   const totalFilter=sorted.reduce((s,r)=>s+(Number(r.kos)||0),0);
-  $('filterInfo').textContent = sorted.length
-    ? `Tunjuk ${sorted.length} dari ${records.length} rekod${totalFilter?' • Total '+fmtRM(totalFilter):''}`
-    : 'Tiada rekod ikut filter ni.';
-  if(!sorted.length){ $('recordList').innerHTML=''; return; }
+  $('filterInfo').textContent=sorted.length
+    ?`Tunjuk ${sorted.length} dari ${records.length} rekod${totalFilter?' • Total '+fmtRM(totalFilter):''}`
+    :'Tiada rekod ikut filter ni.';
+  if(!sorted.length){$('recordList').innerHTML='';return;}
   const visits={};
   sorted.forEach(r=>{
     const key=r.km+'|'+r.tarikh+'|'+(r.tempat||'');
     (visits[key]=visits[key]||[]).push(r);
   });
-  const filterAktif = fItem || fTempat || fDari || fHingga || q;
-  $('recordList').innerHTML = Object.entries(visits).map(([key,list])=>{
+  const filterAktif=fItem||fTempat||fDari||fHingga||q;
+  $('recordList').innerHTML=Object.entries(visits).map(([key,list])=>{
     const r0=list[0];
     const total=list.reduce((s,r)=>s+(Number(r.kos)||0),0);
     const labor=list.filter(r=>r.item=='labor').reduce((s,r)=>s+(Number(r.kos)||0),0);
-    const part=total-labor;
-    const terbuka = filterAktif || openVisits.has(key);
+    const part=total-labor,terbuka=filterAktif||openVisits.has(key);
     return `<div class="visit" onclick="toggleVisit('${key.replace(/'/g,"\\'")}')">
       ${terbuka?'▼':'▶'} 🧾 Visit ${fmtKm(r0.km)} • ${fmtDate(r0.tarikh)} • 📍 ${r0.tempat||'Tempat tidak direkod'}
       ${total?' • Total '+fmtRM(total):''}
       ${labor?' (Labor '+fmtRM(labor)+' + Part '+fmtRM(part)+')':''}
       (${list.length} item)</div>`
-        + (terbuka ? list.map(r=>{
+    +(terbuka?list.map(r=>{
         const idx=records.indexOf(r);
         return `<div class="found"><div style="flex:1"><b>${itemName(r.item)}</b>
           <span>${r.namaAsal&&normalize(r.namaAsal)!=normalize(itemName(r.item))?'"'+r.namaAsal+'" • ':''}${r.qty?r.qty+' '+(r.unit||'pcs')+' • ':''}${r.kos?fmtRM(r.kos):'Kos tidak direkod'}</span></div>
           <button class="secondary small" onclick="editRecord(${idx})">Edit</button>
           <button class="secondary small" onclick="deleteRecord(${idx})">Padam</button></div>`;
-      }).join('') : '');
+      }).join(''):'');
   }).join('');
 }
-function statusOf(it, currentKm){
+function statusOf(it,currentKm){
   const terakhir=records.filter(r=>r.item==it.id).sort((a,b)=>b.km-a.km)[0];
-  if(!terakhir) return {level:'overdue',label:'Tiada Rekod',sort:-999999,last:null};
+  if(!terakhir)return{level:'overdue',label:'Tiada Rekod',sort:-999999,last:null};
   const nextKm=it.km?terakhir.km+it.km:null;
   const nextDate=it.bulan?new Date(new Date(terakhir.tarikh).setMonth(new Date(terakhir.tarikh).getMonth()+it.bulan)):null;
   const bakiKm=nextKm!==null?nextKm-currentKm:null;
@@ -817,25 +657,20 @@ function statusOf(it, currentKm){
   let level='ok',label='Ok';
   if((bakiKm!==null&&bakiKm<=0)||(bakiHari!==null&&bakiHari<=0)){level='overdue';label='Overdue';}
   else if((bakiKm!==null&&bakiKm<=2000)||(bakiHari!==null&&bakiHari<=60)){level='soon';label='Hampir Due';}
-  return {level,label,sort:bakiKm!==null?bakiKm:(bakiHari!==null?bakiHari*50:999999),last:terakhir,nextKm,nextDate,bakiKm};
+  return{level,label,sort:bakiKm!==null?bakiKm:(bakiHari!==null?bakiHari*50:999999),last:terakhir,nextKm,nextDate,bakiKm};
 }
 function renderNextService(list){
-  const perlu=list.filter(x=>x.s.level!='ok')
-    .sort((a,b)=>(PRIORITY[a.it.id]||99)-(PRIORITY[b.it.id]||99));
+  const perlu=list.filter(x=>x.s.level!='ok').sort((a,b)=>(PRIORITY[a.it.id]||99)-(PRIORITY[b.it.id]||99));
   nextList=perlu;
   if(!perlu.length){
     $('nextService').innerHTML='<p style="color:#25D366">Semua ok, tiada yang perlu buat sekarang.</p>';
     return;
   }
-  let total=0, totalTanpaTayar=0;
-  $('nextService').innerHTML = perlu.map(({it,s},i)=>{
-    const a=anggaranKos(it);
-    const tiadaRekod=!s.last;
-    if(!tiadaRekod){
-      total+=a.kos;
-      if(it.id!='tyre') totalTanpaTayar+=a.kos;
-    }
-    const qty=s.last?.qty||it.qty, unit=s.last?.unit||it.unit;
+  let total=0,totalTanpaTayar=0;
+  $('nextService').innerHTML=perlu.map(({it,s},i)=>{
+    const a=anggaranKos(it),tiadaRekod=!s.last;
+    if(!tiadaRekod){total+=a.kos;if(it.id!='tyre')totalTanpaTayar+=a.kos;}
+    const qty=s.last?.qty||it.qty,unit=s.last?.unit||it.unit;
     return `<div class="found">
       <b style="font-size:18px;color:#FFA500">${i+1}</b>
       <div style="flex:1"><b>${it.nama}</b>
@@ -845,7 +680,7 @@ function renderNextService(list){
       <span>${tiadaRekod?'':a.sumber}</span></div>
     </div>`;
   }).join('')
-    + `<div class="visit">Anggaran total tanpa tayar: ${fmtRM(totalTanpaTayar)}
+  +`<div class="visit">Anggaran total tanpa tayar: ${fmtRM(totalTanpaTayar)}
      ${total!=totalTanpaTayar?' • Sekali tayar: '+fmtRM(total):''}</div>
      <p style="color:#aaa;font-size:12px">Kos ambil yang lagi tinggi antara kos terakhir dengan anggaran kasar. Labor belum masuk, tambah ikut bengkel.</p>`;
 }
@@ -864,21 +699,19 @@ function renderResult(){
     ${s.last?`<span>Seterusnya: ${s.nextKm?fmtKm(s.nextKm):''}${s.nextKm&&s.nextDate?' atau ':''}${s.nextDate?fmtDate(s.nextDate.toISOString().slice(0,10)):''}
     ${s.bakiKm!==null?'• '+(s.bakiKm<=0?'Dah lebih '+fmtKm(-s.bakiKm):'Lagi '+fmtKm(s.bakiKm)):''}</span>`:''}
     <span>Interval: ${it.km?fmtKm(it.km):''}${it.km&&it.bulan?' / ':''}${it.bulan?it.bulan+' bulan':''} • Quantity biasa: ${it.qty} ${it.unit}</span></div>`).join('');
-  renderNextService(list);
-  renderKosSummary();
+  renderNextService(list);renderKosSummary();
 }
 function exportData(){
   formatPlate();
   const plate=$('noPlate').value.trim();
-  const data={kereta:carLabel(), model:selectedCar.model, varian:$('varian').value,
-    tahun:$('tahun').value, noPlate:plate,
+  const data={kereta:carLabel(),model:selectedCar.model,varian:$('varian').value,tahun:$('tahun').value,noPlate:plate,
     mileageSekarang:Number($('currentKm').value)||0,
-    tempatServis:[...new Set(records.map(r=>r.tempat).filter(Boolean))], records, learned};
+    tempatServis:[...new Set(records.map(r=>r.tempat).filter(Boolean))],records,learned};
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  a.download='servis-'+(plate?plate.replace(/ /g,'-'):'kereta')+'.json'; a.click();
+  a.download='servis-'+(plate?plate.replace(/ /g,'-'):'kereta')+'.json';a.click();
 }
-renderModels(); addManualRow(); renderRecords();
+renderModels();addManualRow();renderRecords();
 </script>
 </body>
 </html>
